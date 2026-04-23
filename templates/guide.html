@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Guia | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="section-head">
+    <div>
+        <span class="eyebrow">Guia da plataforma</span>
+        <h1>Como estudar sem desperdiçar o site</h1>
+        <p>Agora os espaços foram reaproveitados para conteúdo útil de verdade.</p>
+    </div>
+</section>
+
+<section class="cards four">
+    {% for card in guide_cards %}
+        <article class="card compact-card">
+            <strong>{{ card.title }}</strong>
+            <p>{{ card.text }}</p>
+        </article>
+    {% endfor %}
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <span class="eyebrow">Matérias</span>
+            <h2>Mapa rápido</h2>
+        </div>
+    </div>
+    <div class="cards three">
+        {% for item in edital_map %}
+            <article class="card">
+                <strong>{{ item.title }}</strong>
+                <p>{{ item.lessons }} aulas · {{ item.priority }}</p>
+                <p>{{ item.weight }}</p>
+            </article>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <span class="eyebrow">Lei seca</span>
+            <h2>Pontos que valem revisão curta</h2>
+        </div>
+    </div>
+    <div class="cards two">
+        {% for law in law_highlights %}
+            <article class="card">
+                <strong>{{ law.title }}</strong>
+                <ul class="clean-list">
+                    {% for point in law.points %}
+                        <li>{{ point }}</li>
+                    {% endfor %}
+                </ul>
+            </article>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

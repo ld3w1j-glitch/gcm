@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Simulado | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="section-head">
+    <div>
+        <span class="eyebrow">Simulado</span>
+        <h1>Treino com correção e banco de erros</h1>
+        <p>Use o filtro por matéria, escolha a quantidade e ataque direto o que você errou.</p>
+    </div>
+    <div class="timer-box" data-quiz-timer>
+        <small>Tempo</small>
+        <strong id="quizTimer">00:00</strong>
+    </div>
+</section>
+
+<form method="get" class="card filter-form">
+    <div class="filter-grid filter-grid-quiz">
+        <label>
+            <span>Matéria</span>
+            <select name="subject">
+                <option value="">Todas</option>
+                {% for item in subject_options %}
+                    <option value="{{ item.slug }}" {% if selected_subject_slug == item.slug %}selected{% endif %}>{{ item.title }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>
+            <span>Fonte</span>
+            <select name="source">
+                <option value="all" {% if selected_source == 'all' %}selected{% endif %}>Banco principal</option>
+                <option value="errors" {% if selected_source == 'errors' %}selected{% endif %}>Somente banco de erros</option>
+            </select>
+        </label>
+        <label>
+            <span>Quantidade</span>
+            <select name="quantity">
+                <option value="10" {% if selected_quantity == '10' %}selected{% endif %}>10 questões</option>
+                <option value="15" {% if selected_quantity == '15' %}selected{% endif %}>15 questões</option>
+                <option value="20" {% if selected_quantity == '20' %}selected{% endif %}>20 questões</option>
+                <option value="30" {% if selected_quantity == '30' %}selected{% endif %}>30 questões</option>
+                <option value="all" {% if selected_quantity == 'all' %}selected{% endif %}>Todas</option>
+            </select>
+        </label>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-gold">Aplicar filtro</button>
+            <a class="btn btn-outline" href="{{ url_for('quiz') }}">Limpar</a>
+        </div>
+    </div>
+</form>
+
+{% if score %}
+    <section class="score-layout">
+        <article class="card score-card">
+            <small>Resultado</small>
+            <h2>{{ score.correct }}/{{ score.total }}</h2>
+            <p>{{ score.percent }}% de acerto.</p>
+            {% if score.elapsed_seconds %}
+                <p>Tempo registrado: {{ (score.elapsed_seconds // 60) }}m {{ (score.elapsed_seconds % 60) }}s</p>
+            {% endif %}
+        </article>
+        <article class="card score-card">
+            <small>Leitura rápida</small>
+            {% if score.percent >= 80 %}
+                <p>Bom nível. Agora foque em manter constância e polir os detalhes.</p>
+            {% elif score.percent >= 60 %}
+                <p>Base útil, mas ainda tem espaço claro para subir nota revisando seus erros.</p>
+            {% else %}
+                <p>Você ainda está em fase de construção. Revise teoria e refaça o banco de erros.</p>
+            {% endif %}
+        </article>
+    </section>
+{% endif %}
+
+<form method="post" class="stack large-gap" id="quizForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="subject" value="{{ selected_subject_slug }}">
+    <input type="hidden" name="source" value="{{ selected_source }}">
+    <input type="hidden" name="quantity" value="{{ selected_quantity }}">
+    <input type="hidden" name="elapsed_seconds" id="elapsedSeconds" value="0">
+
+    {% if questions %}
+        {% for question in questions %}
+            <input type="hidden" name="question_ids" value="{{ question.id }}">
+            <article class="card question-card">
+                <div class="chip-row">
+                    <span class="mini-tag">{{ question.subject }}</span>
+                    {% if question.level %}<span class="mini-tag">{{ question.level }}</span>{% endif %}
+                    {% if question.lesson_title %}<span class="mini-tag">{{ question.lesson_title }}</span>{% endif %}
+                </div>
+                <h3>{{ loop.index }}. {{ question.question }}</h3>
+
+                <div class="options-grid">
+                    {% for key, value in question.options.items() %}
+                        <label class="option-item {% if score and user_answers.get(question.id) == key %}selected{% endif %}">
+                            <input type="radio" name="{{ question.id }}" value="{{ key }}" {% if user_answers.get(question.id) == key %}checked{% endif %}>
+                            <span><strong>{{ key|upper }})</strong> {{ value }}</span>
+                        </label>
+                    {% endfor %}
+                </div>
+
+                {% if score %}
+                    <div class="answer-box {% if user_answers.get(question.id) == question.answer %}ok{% else %}wrong{% endif %}">
+                        <strong>Gabarito: {{ question.answer|upper }}</strong>
+                        <p>{{ question.explanation }}</p>
+                    </div>
+                {% endif %}
+            </article>
+        {% endfor %}
+
+        <button type="submit" class="btn btn-gold btn-full">Corrigir simulado</button>
+    {% else %}
+        <article class="card">
+            <h3>Nenhuma questão encontrada</h3>
+            <p>Troque o filtro ou faça um simulado normal para gerar erros primeiro.</p>
+        </article>
+    {% endif %}
+</form>
+{% endblock %}

@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Tutor IA | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="section-head">
+    <div>
+        <span class="eyebrow">Ajuda com IA</span>
+        <h1>Tutor IA integrado ao site</h1>
+        <p>Use o tutor para pedir explicações, revisão rápida, exemplos, perguntas estilo banca e organização dos estudos.</p>
+    </div>
+</section>
+
+<section class="subject-layout tutor-layout">
+    <div class="stack large-gap">
+        <article class="card tutor-chat-card">
+            <div class="section-head inside">
+                <div>
+                    <span class="eyebrow">Conversa</span>
+                    <h2>Chat do tutor</h2>
+                </div>
+                <div class="chip-row">
+                    {% if selected_subject %}<span class="chip">{{ selected_subject.title }}</span>{% endif %}
+                    <span class="chip">{{ current_model }}</span>
+                </div>
+            </div>
+
+            {% if messages %}
+                <div class="chat-thread">
+                    {% for message in messages %}
+                        {% set role = message.get('role', '') %}
+                        {% if role in ['user', 'assistant'] %}
+                            <article class="chat-bubble {{ 'user' if role == 'user' else 'assistant' }}">
+                                <small>{{ 'Você' if role == 'user' else 'Tutor IA' }}</small>
+                                {% set content = message.get('content', '') %}
+                                {% if content is string %}
+                                    <p>{{ content }}</p>
+                                {% elif content is iterable %}
+                                    {% for item in content %}
+                                        {% if item is mapping %}
+                                            {% if item.get('type') in ['input_text', 'output_text', 'text'] %}
+                                                <p>{{ item.get('text') or item.get('content') or item.get('value') }}</p>
+                                            {% elif item.get('type') == 'message' and item.get('content') %}
+                                                <p>{{ item.get('content') }}</p>
+                                            {% endif %}
+                                        {% else %}
+                                            <p>{{ item }}</p>
+                                        {% endif %}
+                                    {% endfor %}
+                                {% else %}
+                                    <p>{{ content }}</p>
+                                {% endif %}
+                            </article>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-chat-state">
+                    <strong>Nenhuma conversa ainda.</strong>
+                    <p>Digite sua dúvida e o tutor responde dentro do próprio site.</p>
+                </div>
+            {% endif %}
+        </article>
+
+        <article class="card">
+            <div class="section-head inside">
+                <div>
+                    <span class="eyebrow">Perguntar agora</span>
+                    <h2>Envie sua mensagem</h2>
+                </div>
+            </div>
+            <form method="post" class="stack tutor-form" id="promptBox">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="send">
+
+                <div class="filter-grid tutor-config-grid">
+                    <label>
+                        <span>Matéria</span>
+                        <select name="subject">
+                            <option value="">Sem filtro de matéria</option>
+                            {% for item in subject_options %}
+                                <option value="{{ item.slug }}" {% if item.slug == selected_subject_slug %}selected{% endif %}>{{ item.title }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label>
+                        <span>Modelo</span>
+                        <select name="model" id="agentModel">
+                            {% for model in agent_models %}
+                                <option value="{{ model }}" {% if model == current_model %}selected{% endif %}>{{ model }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                </div>
+
+                <label>
+                    <span>Chave da API</span>
+                    <input type="password" name="api_key" id="agentApiKey" placeholder="Cole sua chave aqui para conversar com o tutor">
+                </label>
+                <label class="inline-check">
+                    <input type="checkbox" id="rememberAgentConfig">
+                    <span>Lembrar chave e modelo só neste navegador</span>
+                </label>
+
+                {% if selected_subject %}
+                    <div class="mini-panel">
+                        <strong>Contexto ativo</strong>
+                        <p>O tutor vai responder considerando a matéria <strong>{{ selected_subject.title }}</strong>.</p>
+                    </div>
+                {% endif %}
+
+                {% if subject_prompts %}
+                    <div class="stack compact-gap">
+                        <strong>Sugestões rápidas</strong>
+                        <div class="chip-row">
+                            {% for prompt in subject_prompts %}
+                                <button type="button" class="chip chip-button js-prompt-fill" data-prompt="{{ prompt }}">{{ prompt }}</button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
+
+                <label>
+                    <span>Sua pergunta</span>
+                    <textarea name="message" id="agentMessage" rows="7" placeholder="Ex.: Me explique crase de forma simples e depois crie 5 questões estilo banca."></textarea>
+                </label>
+
+                <div class="split-actions">
+                    <button type="submit" class="btn btn-gold">Enviar para o tutor</button>
+                </div>
+            </form>
+
+            <form method="post" action="{{ url_for('ai_tutor', subject=selected_subject_slug, model=current_model) }}" data-confirm="Tem certeza que deseja apagar a conversa do tutor?" class="tutor-clear-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="clear">
+                <input type="hidden" name="subject" value="{{ selected_subject_slug }}">
+                <input type="hidden" name="model" value="{{ current_model }}">
+                <button type="submit" class="btn btn-outline">Limpar conversa</button>
+            </form>
+        </article>
+    </div>
+
+    <aside class="stack">
+        <article class="card sticky-card">
+            <span class="eyebrow">O que ele faz</span>
+            <h2>Usos rápidos</h2>
+            <ul class="clean-list">
+                <li>Explicar conteúdo difícil em linguagem simples</li>
+                <li>Gerar questões estilo banca</li>
+                <li>Montar revisão de 5 minutos</li>
+                <li>Comparar temas parecidos</li>
+                <li>Ajudar em cálculos simples e horário atual</li>
+            </ul>
+        </article>
+
+        <article class="card sticky-card">
+            <span class="eyebrow">Importante</span>
+            <h2>Como a chave funciona</h2>
+            <p>A chave da API não fica gravada no banco do site. Se você marcar para lembrar, ela fica salva apenas no seu navegador.</p>
+        </article>
+
+        <article class="card sticky-card">
+            <span class="eyebrow">Atalho</span>
+            <h2>Use junto com a matéria</h2>
+            <p>Abra uma disciplina e clique em <strong>Tutor IA</strong> para conversar já com o contexto daquela matéria.</p>
+        </article>
+    </aside>
+</section>
+{% endblock %}

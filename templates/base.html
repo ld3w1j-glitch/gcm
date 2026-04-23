@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ exam_info.title }}{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <div class="site-shell">
+        <header class="site-header">
+            <div class="container nav-wrap">
+                <a class="brand" href="{{ url_for('index') }}">
+                    <span class="brand-mark">GM</span>
+                    <span>
+                        <strong>{{ exam_info.title }}</strong>
+                        <small>teoria, quiz e revisão</small>
+                    </span>
+                </a>
+
+                <nav class="main-nav">
+                    <a href="{{ url_for('index') }}">Início</a>
+                    {% if current_user.is_authenticated %}
+                        <a href="{{ url_for('dashboard') }}">Dashboard</a>
+                        <a href="{{ url_for('continue_study') }}">Continuar</a>
+                        <a href="{{ url_for('plan') }}">Plano</a>
+                        <a href="{{ url_for('quiz') }}">Simulado</a>
+                        <a href="{{ url_for('review_errors') }}">Erros</a>
+                        <a href="{{ url_for('ai_tutor') }}">Tutor IA</a>
+                        <a href="{{ url_for('guide') }}">Guia</a>
+                        <form method="post" action="{{ url_for('logout') }}" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-outline btn-nav">Sair</button>
+                        </form>
+                    {% else %}
+                        <a href="{{ url_for('login') }}">Entrar</a>
+                        <a class="btn btn-gold" href="{{ url_for('register') }}">Criar conta</a>
+                    {% endif %}
+                </nav>
+            </div>
+        </header>
+
+        {% if current_user.is_authenticated %}
+            <div class="progress-top">
+                <div class="container">
+                    <div class="progress-card">
+                        <div>
+                            <strong>Seu avanço geral</strong>
+                            <p>{{ global_progress.done }} de {{ global_progress.total }} aulas concluídas</p>
+                        </div>
+                        <div class="progress-bar">
+                            <span style="width: {{ global_progress.percent }}%"></span>
+                        </div>
+                        <strong class="progress-number">{{ global_progress.percent }}%</strong>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+
+        <main class="page-content">
+            <div class="container">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        <div class="flash-stack">
+                            {% for category, message in messages %}
+                                <div class="flash {{ category }}">{{ message }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endwith %}
+
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+
+        <footer class="site-footer">
+            <div class="container footer-grid">
+                <div class="footer-card">
+                    <strong>Teoria dentro das aulas</strong>
+                    <p>Leia os tópicos, faça o mini quiz e salve anotações curtas para revisão final.</p>
+                </div>
+                <div class="footer-card">
+                    <strong>Banco de erros</strong>
+                    <p>As questões erradas ficam separadas para você revisar até parar de errar.</p>
+                </div>
+                <div class="footer-card">
+                    <strong>Simulado prático</strong>
+                    <p>Use o modo por matéria ou geral para medir evolução e treinar tempo.</p>
+                </div>
+            </div>
+            <div class="container footer-bottom">
+                <small>© {{ year }} Plataforma de estudos da GCM de Pouso Alegre.</small>
+            </div>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Entrar | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="auth-layout">
+    <div class="auth-copy card">
+        <span class="eyebrow">Plataforma completa</span>
+        <h1>Entrar</h1>
+        <p>Use teoria, mini quizzes, simulado geral, banco de erros e revisão por matéria em um só lugar.</p>
+        <div class="cards three">
+            {% for law in law_highlights %}
+                <article class="mini-panel">
+                    <strong>{{ law.title }}</strong>
+                    <p>{{ law.points[0] }}</p>
+                </article>
+            {% endfor %}
+        </div>
+    </div>
+
+    <form method="post" class="card auth-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h2>Fazer login</h2>
+        <label>
+            <span>Usuário ou e-mail</span>
+            <input type="text" name="login" required>
+        </label>
+        <label>
+            <span>Senha</span>
+            <input type="password" name="password" required>
+        </label>
+
+        <button type="submit" class="btn btn-gold btn-full">Fazer login</button>
+        <p class="auth-switch">Ainda não tem conta? <a href="{{ url_for('register') }}">Criar conta</a></p>
+    </form>
+</section>
+{% endblock %}

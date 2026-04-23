@@ -1,0 +1,903 @@
+from __future__ import annotations
+
+import ast
+import json
+import operator as op
+import os
+import random
+import secrets
+from datetime import UTC, datetime
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask_login import (
+    LoginManager,
+    UserMixin,
+    current_user,
+    login_required,
+    login_user,
+    logout_user,
+)
+from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import inspect, text as sql_text
+from werkzeug.security import check_password_hash, generate_password_hash
+
+try:
+    from agents import Agent, Runner, function_tool
+    AGENTS_AVAILABLE = True
+except Exception:  # pragma: no cover - optional dependency in local validation
+    Agent = Runner = None
+
+    def function_tool(func):
+        return func
+
+    AGENTS_AVAILABLE = False
+
+from data import EDITAL_MAP, EXAM_INFO, GUIDE_CARDS, LAW_HIGHLIGHTS, QUIZ_QUESTIONS, STUDY_PLAN, SUBJECTS
+
+
+def _env_flag(name: str, default: bool = False) -> bool:
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+app = Flask(__name__)
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "gcm-study-platform-local-dev-key")
+app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL", "sqlite:///study_platform.db")
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["REMEMBER_COOKIE_HTTPONLY"] = True
+app.config["REMEMBER_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = _env_flag("SESSION_COOKIE_SECURE", False)
+app.config["REMEMBER_COOKIE_SECURE"] = _env_flag("SESSION_COOKIE_SECURE", False)
+app.config["PREFERRED_URL_SCHEME"] = "https" if app.config["SESSION_COOKIE_SECURE"] else "http"
+app.config["QUIZ_DEFAULT_LIMIT"] = int(os.environ.get("QUIZ_DEFAULT_LIMIT", "15"))
+app.config["QUIZ_MAX_HISTORY"] = int(os.environ.get("QUIZ_MAX_HISTORY", "25"))
+
+SUPPORTED_AGENT_MODELS = ["gpt-5.4-mini", "gpt-5.4", "gpt-5.4-nano", "gpt-4.1"]
+DEFAULT_AGENT_MODEL = "gpt-5.4-mini"
+LEGACY_AGENT_MODEL_MAP = {"gpt-5.4-thinking": DEFAULT_AGENT_MODEL}
+AGENT_HISTORY_LIMIT = 16
+_ALLOWED_OPERATORS = {
+    ast.Add: op.add,
+    ast.Sub: op.sub,
+    ast.Mult: op.mul,
+    ast.Div: op.truediv,
+    ast.Pow: op.pow,
+    ast.Mod: op.mod,
+    ast.USub: op.neg,
+    ast.UAdd: op.pos,
+}
+
+
+db = SQLAlchemy(app)
+login_manager = LoginManager(app)
+login_manager.login_view = "login"
+login_manager.login_message = "Faça login para continuar."
+login_manager.login_message_category = "warning"
+
+
+class User(UserMixin, db.Model):
+    __tablename__ = "users"
+
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(80), unique=True, nullable=False)
+    email = db.Column(db.String(150), unique=True, nullable=False)
+    password_hash = db.Column(db.String(255), nullable=False)
+    completed_lessons = db.Column(db.Text, default="[]", nullable=False)
+    notes = db.Column(db.Text, default="{}", nullable=False)
+    error_bank = db.Column(db.Text, default="[]", nullable=False)
+    quiz_history = db.Column(db.Text, default="[]", nullable=False)
+    agent_history = db.Column(db.Text, default="[]", nullable=False)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(UTC), nullable=False)
+
+    def set_password(self, password: str) -> None:
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password: str) -> bool:
+        return check_password_hash(self.password_hash, password)
+
+    def get_completed_lessons(self) -> set[str]:
+        return _json_set(self.completed_lessons)
+
+    def set_completed_lessons(self, lesson_ids: set[str]) -> None:
+        self.completed_lessons = json.dumps(sorted(lesson_ids), ensure_ascii=False)
+
+    def get_notes(self) -> dict[str, str]:
+        data = _json_obj(self.notes)
+        return {str(k): str(v) for k, v in data.items() if str(v).strip()}
+
+    def save_note(self, subject_slug: str, note_text: str) -> None:
+        notes = self.get_notes()
+        cleaned = note_text.strip()
+        if cleaned:
+            notes[subject_slug] = cleaned
+        else:
+            notes.pop(subject_slug, None)
+        self.notes = json.dumps(notes, ensure_ascii=False)
+
+    def get_error_bank(self) -> set[str]:
+        return _json_set(self.error_bank)
+
+    def save_error_bank(self, question_ids: set[str]) -> None:
+        self.error_bank = json.dumps(sorted(question_ids), ensure_ascii=False)
+
+    def get_quiz_history(self) -> list[dict[str, Any]]:
+        data = _json_list(self.quiz_history)
+        return [item for item in data if isinstance(item, dict)]
+
+    def add_quiz_attempt(self, payload: dict[str, Any]) -> None:
+        history = self.get_quiz_history()
+        history.insert(0, payload)
+        self.quiz_history = json.dumps(history[: app.config["QUIZ_MAX_HISTORY"]], ensure_ascii=False)
+
+    def get_agent_history(self) -> list[dict[str, Any]]:
+        data = _json_list(self.agent_history)
+        return [item for item in data if isinstance(item, dict)]
+
+    def save_agent_history(self, history: list[dict[str, Any]]) -> None:
+        self.agent_history = json.dumps(history[:AGENT_HISTORY_LIMIT], ensure_ascii=False)
+
+
+class SafeMathEvaluator:
+    def eval(self, expression: str) -> float:
+        tree = ast.parse(expression, mode="eval")
+        return self._eval_node(tree.body)
+
+    def _eval_node(self, node):
+        if isinstance(node, ast.Constant):
+            if isinstance(node.value, (int, float)):
+                return node.value
+            raise ValueError("A expressão contém valores inválidos.")
+
+        if isinstance(node, ast.BinOp):
+            operator_type = type(node.op)
+            if operator_type not in _ALLOWED_OPERATORS:
+                raise ValueError("Operador não permitido.")
+            left = self._eval_node(node.left)
+            right = self._eval_node(node.right)
+            return _ALLOWED_OPERATORS[operator_type](left, right)
+
+        if isinstance(node, ast.UnaryOp):
+            operator_type = type(node.op)
+            if operator_type not in _ALLOWED_OPERATORS:
+                raise ValueError("Operador não permitido.")
+            operand = self._eval_node(node.operand)
+            return _ALLOWED_OPERATORS[operator_type](operand)
+
+        raise ValueError("Expressão inválida.")
+
+
+@function_tool
+def hora_brasil() -> str:
+    """Retorna a data e hora atual no fuso horário de São Paulo, Brasil."""
+    now = datetime.now(ZoneInfo("America/Sao_Paulo"))
+    return now.strftime("%d/%m/%Y %H:%M:%S")
+
+
+@function_tool
+def calcular(expressao: str) -> str:
+    """Calcula expressões matemáticas simples, como 2+2, 10/5, (3*4)+1 ou 2**3."""
+    expression = expressao.strip()
+    if not expression:
+        return "A expressão está vazia."
+
+    allowed_chars = set("0123456789+-*/().% ")
+    if not set(expression) <= allowed_chars:
+        return "Use apenas números e os operadores + - * / % ** e parênteses."
+
+    try:
+        result = SafeMathEvaluator().eval(expression)
+    except ZeroDivisionError:
+        return "Não é possível dividir por zero."
+    except Exception as exc:  # noqa: BLE001
+        return f"Não consegui calcular: {exc}"
+
+    return str(result)
+
+
+def normalize_agent_model(model: str) -> str:
+    model = (model or "").strip()
+    model = LEGACY_AGENT_MODEL_MAP.get(model, model)
+    if model not in SUPPORTED_AGENT_MODELS:
+        return DEFAULT_AGENT_MODEL
+    return model
+
+
+def build_subject_context(subject_slug: str) -> str:
+    subject = get_subject(subject_slug) if subject_slug else None
+    if not subject:
+        return ""
+
+    lesson_titles = ", ".join(lesson["title"] for lesson in subject["lessons"][:6])
+    focus_points: list[str] = []
+    for lesson in subject["lessons"][:3]:
+        focus_points.extend(lesson.get("study_points", [])[:2])
+
+    focus_text = "; ".join(focus_points[:6])
+    return (
+        f"Matéria atual no site: {subject['title']}. "
+        f"Resumo: {subject['summary']} "
+        f"Peso/ênfase: {subject.get('weight', '')}. "
+        f"Aulas principais: {lesson_titles}. "
+        f"Pontos importantes: {focus_text}."
+    ).strip()
+
+
+def build_study_agent(subject_slug: str = "", model: str | None = None) -> Agent | None:
+    if not AGENTS_AVAILABLE:
+        return None
+
+    subject_context = build_subject_context(subject_slug)
+    instructions = (
+        "Você é um tutor de estudos em português do Brasil dentro de uma plataforma para concurso da Guarda Municipal. "
+        "Explique com clareza, de forma direta e organizada. "
+        "Quando fizer sentido, responda em passos curtos, resuma pontos-chave e proponha uma mini revisão final. "
+        "Use a ferramenta hora_brasil quando a pergunta envolver data ou hora atual. "
+        "Use a ferramenta calcular quando o usuário pedir contas ou expressões matemáticas simples. "
+        "Quando o usuário pedir ajuda com prova, foque em entendimento, revisão, exemplos e estratégia de estudo. "
+    )
+    if subject_context:
+        instructions += f" Contexto adicional da matéria aberta no site: {subject_context}"
+
+    return Agent(
+        name="Tutor IA da Plataforma",
+        model=normalize_agent_model(model or DEFAULT_AGENT_MODEL),
+        instructions=instructions,
+        tools=[hora_brasil, calcular],
+    )
+
+
+def trim_agent_history(history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if len(history) <= AGENT_HISTORY_LIMIT:
+        return history
+    return history[-AGENT_HISTORY_LIMIT:]
+
+
+def extract_agent_reply_text(result: Any) -> str:
+    return str(getattr(result, "final_output", None) or "O agente não retornou texto final nesta execução.")
+
+
+@login_manager.user_loader
+def load_user(user_id: str) -> User | None:
+    return db.session.get(User, int(user_id))
+
+
+def _json_set(raw: str | None) -> set[str]:
+    try:
+        data = json.loads(raw or "[]")
+        return {str(item) for item in data if isinstance(item, (str, int))}
+    except json.JSONDecodeError:
+        return set()
+
+
+
+def _json_obj(raw: str | None) -> dict[str, Any]:
+    try:
+        data = json.loads(raw or "{}")
+        return data if isinstance(data, dict) else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+
+def _json_list(raw: str | None) -> list[Any]:
+    try:
+        data = json.loads(raw or "[]")
+        return data if isinstance(data, list) else []
+    except json.JSONDecodeError:
+        return []
+
+
+
+def ensure_sqlite_schema() -> None:
+    """Add missing columns for users table when opening an older SQLite database."""
+    db.create_all()
+
+    engine = db.engine
+    if engine.url.get_backend_name() != "sqlite":
+        return
+
+    inspector = inspect(engine)
+    if not inspector.has_table("users"):
+        return
+
+    existing_columns = {column["name"] for column in inspector.get_columns("users")}
+    migrations = {
+        "completed_lessons": "ALTER TABLE users ADD COLUMN completed_lessons TEXT NOT NULL DEFAULT '[]'",
+        "notes": "ALTER TABLE users ADD COLUMN notes TEXT NOT NULL DEFAULT '{}'",
+        "error_bank": "ALTER TABLE users ADD COLUMN error_bank TEXT NOT NULL DEFAULT '[]'",
+        "quiz_history": "ALTER TABLE users ADD COLUMN quiz_history TEXT NOT NULL DEFAULT '[]'",
+        "agent_history": "ALTER TABLE users ADD COLUMN agent_history TEXT NOT NULL DEFAULT '[]'",
+        "created_at": "ALTER TABLE users ADD COLUMN created_at DATETIME",
+    }
+
+    with engine.begin() as connection:
+        for column_name, statement in migrations.items():
+            if column_name not in existing_columns:
+                connection.execute(sql_text(statement))
+
+        connection.execute(sql_text("UPDATE users SET completed_lessons = '[]' WHERE completed_lessons IS NULL"))
+        connection.execute(sql_text("UPDATE users SET notes = '{}' WHERE notes IS NULL"))
+        connection.execute(sql_text("UPDATE users SET error_bank = '[]' WHERE error_bank IS NULL"))
+        connection.execute(sql_text("UPDATE users SET quiz_history = '[]' WHERE quiz_history IS NULL"))
+        connection.execute(sql_text("UPDATE users SET agent_history = '[]' WHERE agent_history IS NULL"))
+        connection.execute(sql_text("UPDATE users SET created_at = CURRENT_TIMESTAMP WHERE created_at IS NULL"))
+
+
+
+def get_subject(slug: str) -> dict[str, Any] | None:
+    for subject in SUBJECTS:
+        if subject["slug"] == slug:
+            return subject
+    return None
+
+
+
+def get_subject_title(slug: str) -> str:
+    subject = get_subject(slug)
+    return subject["title"] if subject else slug.replace("-", " ").title()
+
+
+
+def flatten_questions() -> list[dict[str, Any]]:
+    seen_ids: set[str] = set()
+    result: list[dict[str, Any]] = []
+    for question in QUIZ_QUESTIONS:
+        qid = str(question["id"])
+        if qid not in seen_ids:
+            seen_ids.add(qid)
+            result.append(question)
+    return result
+
+
+QUESTION_BANK = flatten_questions()
+QUESTION_LOOKUP = {question["id"]: question for question in QUESTION_BANK}
+LESSON_LOOKUP = {
+    lesson["id"]: {"subject": subject, "lesson": lesson}
+    for subject in SUBJECTS
+    for lesson in subject["lessons"]
+}
+
+
+
+def get_csrf_token() -> str:
+    token = session.get("_csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["_csrf_token"] = token
+    return token
+
+
+@app.before_request
+def csrf_protect() -> None | Any:
+    if request.method != "POST":
+        return None
+
+    session_token = session.get("_csrf_token")
+    form_token = request.form.get("csrf_token", "")
+    if not session_token or not form_token or not secrets.compare_digest(session_token, form_token):
+        flash("Sua sessão expirou. Tente enviar o formulário novamente.", "danger")
+        return redirect(request.referrer or url_for("index"))
+    return None
+
+
+
+def subject_progress(user: User | None, subject: dict[str, Any]) -> dict[str, int]:
+    completed = user.get_completed_lessons() if user and user.is_authenticated else set()
+    lesson_ids = [lesson["id"] for lesson in subject["lessons"]]
+    done = sum(1 for lesson_id in lesson_ids if lesson_id in completed)
+    total = len(lesson_ids)
+    percent = int((done / total) * 100) if total else 0
+    return {"done": done, "total": total, "percent": percent}
+
+
+
+def global_progress(user: User | None) -> dict[str, int]:
+    total_lessons = sum(len(subject["lessons"]) for subject in SUBJECTS)
+    completed = user.get_completed_lessons() if user and user.is_authenticated else set()
+    done = sum(1 for subject in SUBJECTS for lesson in subject["lessons"] if lesson["id"] in completed)
+    percent = int((done / total_lessons) * 100) if total_lessons else 0
+    return {"done": done, "total": total_lessons, "percent": percent}
+
+
+
+def next_lesson_for_user(user: User) -> dict[str, Any] | None:
+    completed = user.get_completed_lessons()
+    for subject in SUBJECTS:
+        for lesson in subject["lessons"]:
+            if lesson["id"] not in completed:
+                return {"subject": subject, "lesson": lesson}
+    return None
+
+
+
+def note_summaries(user: User) -> list[dict[str, str]]:
+    result = []
+    for slug, note in user.get_notes().items():
+        result.append(
+            {
+                "slug": slug,
+                "title": get_subject_title(slug),
+                "note": note,
+            }
+        )
+    return result
+
+
+
+def recommended_focus(subject_cards: list[dict[str, Any]], error_count: int) -> str:
+    pending = [item for item in subject_cards if item["progress"]["percent"] < 100]
+    if error_count >= 10:
+        return "Hoje vale atacar primeiro o banco de erros antes de abrir matéria nova."
+    if pending:
+        weakest = sorted(pending, key=lambda item: item["progress"]["percent"])[0]
+        return f"Sua matéria mais fraca no momento é {weakest['subject']['title']}."
+    return "Você já concluiu tudo. Agora o foco é simulado e revisão espaçada."
+
+
+
+def parse_question_ids(raw_ids: list[str]) -> list[str]:
+    result: list[str] = []
+    seen: set[str] = set()
+    for qid in raw_ids:
+        if qid in QUESTION_LOOKUP and qid not in seen:
+            seen.add(qid)
+            result.append(qid)
+    return result
+
+
+
+def normalize_quantity(raw_value: str) -> int | None:
+    if raw_value == "all":
+        return None
+    if raw_value.isdigit():
+        value = int(raw_value)
+        if value > 0:
+            return value
+    return app.config["QUIZ_DEFAULT_LIMIT"]
+
+
+
+def select_questions(subject_slug: str = "", source: str = "all", limit: int | None = None) -> list[dict[str, Any]]:
+    questions = QUESTION_BANK
+    if subject_slug:
+        questions = [question for question in questions if question.get("subject_slug") == subject_slug]
+    if source == "errors" and current_user.is_authenticated:
+        error_ids = current_user.get_error_bank()
+        questions = [question for question in questions if question["id"] in error_ids]
+
+    if limit is not None and len(questions) > limit:
+        return random.sample(questions, limit)
+    return questions
+
+
+
+def get_quiz_questions_from_request() -> tuple[list[dict[str, Any]], str, str, str]:
+    subject_slug = request.values.get("subject", "").strip()
+    source = request.values.get("source", "all").strip() or "all"
+    quantity_value = request.values.get("quantity", str(app.config["QUIZ_DEFAULT_LIMIT"])).strip()
+
+    if request.method == "POST":
+        question_ids = parse_question_ids(request.form.getlist("question_ids"))
+        if question_ids:
+            return [QUESTION_LOOKUP[qid] for qid in question_ids], subject_slug, source, quantity_value
+
+    limit = normalize_quantity(quantity_value)
+    questions = select_questions(subject_slug=subject_slug, source=source, limit=limit)
+    return questions, subject_slug, source, quantity_value
+
+
+@app.context_processor
+def inject_globals() -> dict[str, Any]:
+    progress = global_progress(current_user) if current_user.is_authenticated else {"done": 0, "total": 0, "percent": 0}
+    return {
+        "year": datetime.now(UTC).year,
+        "global_progress": progress,
+        "exam_info": EXAM_INFO,
+        "csrf_token": get_csrf_token,
+        "agent_available": AGENTS_AVAILABLE,
+        "agent_models": SUPPORTED_AGENT_MODELS,
+        "default_agent_model": DEFAULT_AGENT_MODEL,
+    }
+
+
+@app.route("/")
+def index():
+    subject_cards = [
+        {"subject": subject, "progress": subject_progress(current_user if current_user.is_authenticated else None, subject)}
+        for subject in SUBJECTS
+    ]
+    next_lesson = next_lesson_for_user(current_user) if current_user.is_authenticated else None
+    return render_template(
+        "index.html",
+        subjects=SUBJECTS,
+        subject_cards=subject_cards,
+        edital_map=EDITAL_MAP,
+        guide_cards=GUIDE_CARDS,
+        law_highlights=LAW_HIGHLIGHTS,
+        next_lesson=next_lesson,
+    )
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if current_user.is_authenticated:
+        return redirect(url_for("dashboard"))
+
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if not username or not email or not password:
+            flash("Preencha todos os campos.", "danger")
+            return redirect(url_for("register"))
+
+        if password != confirm_password:
+            flash("As senhas não coincidem.", "danger")
+            return redirect(url_for("register"))
+
+        if len(password) < 6:
+            flash("A senha precisa ter pelo menos 6 caracteres.", "danger")
+            return redirect(url_for("register"))
+
+        existing_user = User.query.filter((User.username == username) | (User.email == email)).first()
+        if existing_user:
+            flash("Usuário ou e-mail já cadastrados.", "danger")
+            return redirect(url_for("register"))
+
+        user = User(username=username, email=email)
+        user.set_password(password)
+        db.session.add(user)
+        db.session.commit()
+
+        login_user(user, remember=True)
+        flash("Conta criada com sucesso.", "success")
+        return redirect(url_for("dashboard"))
+
+    return render_template("register.html", law_highlights=LAW_HIGHLIGHTS[:3])
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if current_user.is_authenticated:
+        return redirect(url_for("dashboard"))
+
+    if request.method == "POST":
+        login_value = request.form.get("login", "").strip()
+        password = request.form.get("password", "")
+
+        user = User.query.filter((User.email == login_value.lower()) | (User.username == login_value)).first()
+
+        if user and user.check_password(password):
+            login_user(user, remember=True)
+            flash("Login realizado com sucesso.", "success")
+            return redirect(url_for("dashboard"))
+
+        flash("Usuário/e-mail ou senha inválidos.", "danger")
+        return redirect(url_for("login"))
+
+    return render_template("login.html", law_highlights=LAW_HIGHLIGHTS[:3])
+
+
+@app.post("/logout")
+@login_required
+def logout():
+    logout_user()
+    flash("Você saiu da plataforma.", "info")
+    return redirect(url_for("index"))
+
+
+@app.route("/dashboard")
+@login_required
+def dashboard():
+    subject_cards: list[dict[str, Any]] = []
+    for subject in SUBJECTS:
+        progress = subject_progress(current_user, subject)
+        subject_cards.append({"subject": subject, "progress": progress})
+
+    quiz_history = current_user.get_quiz_history()
+    error_questions = [QUESTION_LOOKUP[qid] for qid in current_user.get_error_bank() if qid in QUESTION_LOOKUP]
+    notes = note_summaries(current_user)
+
+    strongest = sorted(subject_cards, key=lambda item: item["progress"]["percent"], reverse=True)[:3]
+    weakest = sorted(subject_cards, key=lambda item: item["progress"]["percent"])[:3]
+    next_lesson = next_lesson_for_user(current_user)
+    average_score = int(sum(item.get("percent", 0) for item in quiz_history) / len(quiz_history)) if quiz_history else 0
+    focus_message = recommended_focus(subject_cards, len(error_questions))
+
+    return render_template(
+        "dashboard.html",
+        subject_cards=subject_cards,
+        strongest=strongest,
+        weakest=weakest,
+        notes=notes,
+        study_plan=STUDY_PLAN,
+        quiz_history=quiz_history,
+        error_questions=error_questions[:8],
+        law_highlights=LAW_HIGHLIGHTS,
+        next_lesson=next_lesson,
+        average_score=average_score,
+        completed_subjects=sum(1 for item in subject_cards if item["progress"]["percent"] == 100),
+        focus_message=focus_message,
+    )
+
+
+@app.get("/continue-study")
+@login_required
+def continue_study():
+    next_lesson = next_lesson_for_user(current_user)
+    if not next_lesson:
+        flash("Você já concluiu todas as aulas. Agora o foco é revisão e simulado.", "success")
+        return redirect(url_for("dashboard"))
+    return redirect(url_for("subject_detail", slug=next_lesson["subject"]["slug"], _anchor=next_lesson["lesson"]["id"]))
+
+
+@app.route("/guide")
+@login_required
+def guide():
+    return render_template("guide.html", guide_cards=GUIDE_CARDS, law_highlights=LAW_HIGHLIGHTS, edital_map=EDITAL_MAP)
+
+
+@app.route("/subject/<slug>", methods=["GET", "POST"])
+@login_required
+def subject_detail(slug: str):
+    subject = get_subject(slug)
+    if not subject:
+        flash("Matéria não encontrada.", "danger")
+        return redirect(url_for("dashboard"))
+
+    if request.method == "POST":
+        note_text = request.form.get("note", "")
+        current_user.save_note(slug, note_text)
+        db.session.commit()
+        flash("Anotações salvas.", "success")
+        return redirect(url_for("subject_detail", slug=slug))
+
+    completed = current_user.get_completed_lessons()
+    note_text = current_user.get_notes().get(slug, "")
+    progress = subject_progress(current_user, subject)
+    next_lesson = next_lesson_for_user(current_user)
+
+    return render_template(
+        "subject.html",
+        subject=subject,
+        completed=completed,
+        note_text=note_text,
+        progress=progress,
+        next_lesson=next_lesson,
+    )
+
+
+@app.post("/subject/<slug>/toggle/<lesson_id>")
+@login_required
+def toggle_lesson(slug: str, lesson_id: str):
+    subject = get_subject(slug)
+    if not subject:
+        flash("Matéria não encontrada.", "danger")
+        return redirect(url_for("dashboard"))
+
+    lesson_ids = {lesson["id"] for lesson in subject["lessons"]}
+    if lesson_id not in lesson_ids:
+        flash("Aula não encontrada.", "danger")
+        return redirect(url_for("subject_detail", slug=slug))
+
+    completed = current_user.get_completed_lessons()
+    if lesson_id in completed:
+        completed.remove(lesson_id)
+        flash("Aula desmarcada.", "info")
+    else:
+        completed.add(lesson_id)
+        flash("Aula marcada como concluída.", "success")
+
+    current_user.set_completed_lessons(completed)
+    db.session.commit()
+    return redirect(url_for("subject_detail", slug=slug, _anchor=lesson_id))
+
+
+@app.route("/plan")
+@login_required
+def plan():
+    return render_template("plan.html", study_plan=STUDY_PLAN, law_highlights=LAW_HIGHLIGHTS, edital_map=EDITAL_MAP)
+
+
+@app.route("/quiz", methods=["GET", "POST"])
+@login_required
+def quiz():
+    questions, subject_slug, source, quantity_value = get_quiz_questions_from_request()
+    score = None
+    user_answers: dict[str, str] = {}
+    wrong_questions: list[dict[str, Any]] = []
+    elapsed_seconds = request.form.get("elapsed_seconds", "")
+
+    if request.method == "POST" and questions:
+        correct = 0
+        wrong_ids = set(current_user.get_error_bank())
+        for question in questions:
+            answer = request.form.get(question["id"], "")
+            user_answers[question["id"]] = answer
+            if answer == question["answer"]:
+                correct += 1
+                wrong_ids.discard(question["id"])
+            else:
+                wrong_questions.append(question)
+                wrong_ids.add(question["id"])
+
+        current_user.save_error_bank(wrong_ids)
+        score = {
+            "correct": correct,
+            "total": len(questions),
+            "percent": int((correct / len(questions)) * 100) if questions else 0,
+            "elapsed_seconds": int(elapsed_seconds or 0) if str(elapsed_seconds).isdigit() else 0,
+        }
+        current_user.add_quiz_attempt(
+            {
+                "timestamp": datetime.now(UTC).strftime("%d/%m/%Y %H:%M"),
+                "subject": get_subject(subject_slug)["title"] if subject_slug and get_subject(subject_slug) else "Simulado geral",
+                "source": "Banco de erros" if source == "errors" else "Banco principal",
+                "correct": score["correct"],
+                "total": score["total"],
+                "percent": score["percent"],
+                "quantity": len(questions),
+            }
+        )
+        db.session.commit()
+        flash("Simulado corrigido e banco de erros atualizado.", "success")
+
+    selected_subject = get_subject(subject_slug) if subject_slug else None
+    return render_template(
+        "quiz.html",
+        questions=questions,
+        score=score,
+        user_answers=user_answers,
+        wrong_questions=wrong_questions,
+        selected_subject=selected_subject,
+        selected_subject_slug=subject_slug,
+        selected_source=source,
+        selected_quantity=quantity_value,
+        subject_options=SUBJECTS,
+    )
+
+
+@app.route("/review-errors")
+@login_required
+def review_errors():
+    question_ids = current_user.get_error_bank()
+    questions = [QUESTION_LOOKUP[qid] for qid in question_ids if qid in QUESTION_LOOKUP]
+    return render_template("review.html", questions=questions)
+
+
+@app.post("/review-errors/remove/<question_id>")
+@login_required
+def remove_error_item(question_id: str):
+    error_bank = current_user.get_error_bank()
+    if question_id in error_bank:
+        error_bank.remove(question_id)
+        current_user.save_error_bank(error_bank)
+        db.session.commit()
+        flash("Questão removida do banco de erros.", "success")
+    else:
+        flash("Essa questão já não estava no banco de erros.", "info")
+    return redirect(url_for("review_errors"))
+
+
+@app.post("/review-errors/clear")
+@login_required
+def clear_error_bank():
+    current_user.save_error_bank(set())
+    db.session.commit()
+    flash("Banco de erros limpo.", "info")
+    return redirect(url_for("review_errors"))
+
+
+@app.post("/reset-progress")
+@login_required
+def reset_progress():
+    current_user.set_completed_lessons(set())
+    current_user.notes = "{}"
+    current_user.error_bank = "[]"
+    current_user.quiz_history = "[]"
+    current_user.agent_history = "[]"
+    db.session.commit()
+    flash("Seu progresso, suas anotações e seu histórico foram resetados.", "warning")
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/tutor-ia", methods=["GET", "POST"])
+@login_required
+def ai_tutor():
+    subject_slug = request.values.get("subject", "").strip()
+    selected_subject = get_subject(subject_slug) if subject_slug else None
+    messages = current_user.get_agent_history()
+    current_model = normalize_agent_model(request.values.get("model", DEFAULT_AGENT_MODEL))
+
+    if request.method == "POST":
+        action = request.form.get("action", "send")
+
+        if action == "clear":
+            current_user.save_agent_history([])
+            db.session.commit()
+            flash("Conversa do tutor apagada.", "info")
+            return redirect(url_for("ai_tutor", subject=subject_slug or None))
+
+        api_key = request.form.get("api_key", "").strip() or os.environ.get("OPENAI_API_KEY", "").strip()
+        current_model = normalize_agent_model(request.form.get("model", DEFAULT_AGENT_MODEL))
+        user_text = request.form.get("message", "").strip()
+
+        if not AGENTS_AVAILABLE:
+            flash("O pacote openai-agents não está instalado no ambiente do site. Instale as dependências e tente de novo.", "danger")
+            return redirect(url_for("ai_tutor", subject=subject_slug or None))
+
+        if not api_key:
+            flash("Cole sua chave da API para conversar com o tutor, ou configure OPENAI_API_KEY no servidor.", "danger")
+            return redirect(url_for("ai_tutor", subject=subject_slug or None))
+
+        if not user_text:
+            flash("Digite uma pergunta para o tutor.", "warning")
+            return redirect(url_for("ai_tutor", subject=subject_slug or None))
+
+        try:
+            os.environ["OPENAI_API_KEY"] = api_key
+            agent = build_study_agent(subject_slug, current_model)
+            if agent is None:
+                raise RuntimeError("Dependência do agente indisponível no servidor.")
+
+            run_input: str | list[dict[str, Any]]
+            run_input = user_text if not messages else messages + [{"role": "user", "content": user_text}]
+            result = Runner.run_sync(agent, run_input)
+            history = trim_agent_history(result.to_input_list())
+            current_user.save_agent_history(history)
+            db.session.commit()
+            flash("Resposta do tutor recebida.", "success")
+            return redirect(url_for("ai_tutor", subject=subject_slug or None, model=current_model))
+        except Exception as exc:  # noqa: BLE001
+            flash(f"Falha ao executar o tutor IA: {exc}", "danger")
+            return redirect(url_for("ai_tutor", subject=subject_slug or None, model=current_model))
+
+    subject_prompts = []
+    if selected_subject:
+        subject_prompts = [
+            f"Me explique {selected_subject['title']} de forma simples.",
+            f"Monte uma revisão rápida de {selected_subject['title']} para concurso.",
+            f"Crie 5 perguntas estilo banca sobre {selected_subject['title']}.",
+            f"Quais erros mais comuns eu posso cometer em {selected_subject['title']}?",
+        ]
+
+    return render_template(
+        "ai_tutor.html",
+        messages=messages,
+        selected_subject=selected_subject,
+        selected_subject_slug=subject_slug,
+        current_model=current_model,
+        subject_options=SUBJECTS,
+        subject_prompts=subject_prompts,
+    )
+
+
+@app.route("/health")
+def health():
+    try:
+        db.session.execute(sql_text("SELECT 1"))
+        db_ok = True
+    except Exception:
+        db_ok = False
+
+    return {
+        "status": "ok" if db_ok else "degraded",
+        "app": "gcm-study-platform-v12",
+        "database": "ok" if db_ok else "error",
+    }
+
+
+with app.app_context():
+    ensure_sqlite_schema()
+
+
+if __name__ == "__main__":
+    app.run(debug=_env_flag("FLASK_DEBUG", True))

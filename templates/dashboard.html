@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="section-head">
+    <div>
+        <span class="eyebrow">Seu painel</span>
+        <h1>Olá, {{ current_user.username }}</h1>
+        <p>{{ focus_message }}</p>
+    </div>
+</section>
+
+<section class="cards four dashboard-top-grid">
+    <article class="card stat-card">
+        <small>Progresso geral</small>
+        <strong>{{ global_progress.percent }}%</strong>
+        <p>{{ global_progress.done }} de {{ global_progress.total }} aulas concluídas.</p>
+    </article>
+    <article class="card stat-card">
+        <small>Banco de erros</small>
+        <strong>{{ error_questions|length }}</strong>
+        <p>Questões atualmente marcadas para revisão.</p>
+    </article>
+    <article class="card stat-card">
+        <small>Média nos simulados</small>
+        <strong>{{ average_score }}%</strong>
+        <p>Com base nas suas tentativas já salvas.</p>
+    </article>
+    <article class="card stat-card">
+        <small>Matérias fechadas</small>
+        <strong>{{ completed_subjects }}</strong>
+        <p>Disciplinas concluídas por completo.</p>
+    </article>
+</section>
+
+<section class="cards four quick-actions-grid">
+    <article class="card quick-action-card">
+        <span class="eyebrow">Continuar</span>
+        {% if next_lesson %}
+            <h2>{{ next_lesson.subject.title }}</h2>
+            <p>{{ next_lesson.lesson.title }}</p>
+            <a class="btn btn-gold btn-full" href="{{ url_for('subject_detail', slug=next_lesson.subject.slug, _anchor=next_lesson.lesson.id) }}">Abrir próxima aula</a>
+        {% else %}
+            <h2>Trilha concluída</h2>
+            <p>Agora vale focar em revisão e simulados.</p>
+            <a class="btn btn-gold btn-full" href="{{ url_for('quiz') }}">Fazer simulado</a>
+        {% endif %}
+    </article>
+
+    <article class="card quick-action-card">
+        <span class="eyebrow">Revisão</span>
+        <h2>Banco de erros</h2>
+        <p>Vá direto no que ainda está te derrubando.</p>
+        <div class="stack compact-gap">
+            <a class="btn btn-outline btn-full" href="{{ url_for('review_errors') }}">Abrir revisão</a>
+            <a class="btn btn-gold btn-full" href="{{ url_for('quiz', source='errors') }}">Simulado só com erros</a>
+        </div>
+    </article>
+
+    <article class="card quick-action-card">
+        <span class="eyebrow">Treino</span>
+        <h2>Simulado rápido</h2>
+        <p>Abra um bloco menor para estudar sem cansar.</p>
+        <div class="stack compact-gap">
+            <a class="btn btn-outline btn-full" href="{{ url_for('quiz', quantity='10') }}">10 questões</a>
+            <a class="btn btn-gold btn-full" href="{{ url_for('quiz', quantity='20') }}">20 questões</a>
+        </div>
+    </article>
+
+
+    <article class="card quick-action-card">
+        <span class="eyebrow">Ajuda</span>
+        <h2>Tutor IA</h2>
+        <p>Pergunte sobre matérias, peça revisão, resumos e questões estilo banca.</p>
+        <div class="stack compact-gap">
+            <a class="btn btn-outline btn-full" href="{{ url_for('ai_tutor') }}">Abrir tutor</a>
+            {% if next_lesson %}<a class="btn btn-gold btn-full" href="{{ url_for('ai_tutor', subject=next_lesson.subject.slug) }}">Tutor da próxima matéria</a>{% endif %}
+        </div>
+    </article>
+</section>
+
+<section class="dashboard-grid">
+    <div class="stack">
+        <article class="card">
+            <div class="section-head inside">
+                <div>
+                    <span class="eyebrow">Matérias</span>
+                    <h2>Seu avanço por disciplina</h2>
+                </div>
+            </div>
+            <div class="stack large-gap">
+                {% for item in subject_cards %}
+                    <article class="subject-progress-card">
+                        <div class="subject-top">
+                            <div>
+                                <strong>{{ item.subject.title }}</strong>
+                                <p>{{ item.subject.summary }}</p>
+                            </div>
+                            <span class="mini-tag">{{ item.progress.percent }}%</span>
+                        </div>
+                        <div class="progress-bar">
+                            <span style="width: {{ item.progress.percent }}%"></span>
+                        </div>
+                        <div class="subject-foot">
+                            <small>{{ item.progress.done }}/{{ item.progress.total }} aulas concluídas</small>
+                            <a class="link-line" href="{{ url_for('subject_detail', slug=item.subject.slug) }}">Abrir matéria</a>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        </article>
+
+        <article class="card">
+            <div class="section-head inside">
+                <div>
+                    <span class="eyebrow">Plano</span>
+                    <h2>Próximas ações</h2>
+                </div>
+            </div>
+            <div class="timeline">
+                {% for phase in study_plan %}
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div>
+                            <strong>{{ phase.phase }}</strong>
+                            <p>{{ phase.goal }}</p>
+                            <ul class="clean-list">
+                                {% for step in phase.steps %}
+                                    <li>{{ step }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </article>
+    </div>
+
+    <div class="stack">
+        <article class="card">
+            <div class="section-head inside">
+                <div>
+                    <span class="eyebrow">Erros salvos</span>
+                    <h2>Revise até parar de errar</h2>
+                </div>
+                <a class="btn btn-outline" href="{{ url_for('review_errors') }}">Abrir banco</a>
+            </div>
+            {% if error_questions %}
+                <div class="stack">
+                    {% for q in error_questions %}
+                        <div class="mini-panel">
+                            <strong>{{ q.subject }}</strong>
+                            <p>{{ q.question }}</p>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p>Nenhum erro salvo no momento. Faça um simulado para alimentar essa área.</p>
+            {% endif %}
+        </article>
+
+        <article class="card">
+            <div class="section-head inside">
+                <div>
+                    <span class="eyebrow">Histórico</span>
+                    <h2>Últimos simulados</h2>
+                </div>
+            </div>
+            {% if quiz_history %}
+                <div class="stack">
+                    {% for item in quiz_history[:8] %}
+                        <div class="history-row">
+                            <div>
+                                <strong>{{ item.subject }}</strong>
+                                <p>{{ item.timestamp }} · {{ item.source }} · {{ item.quantity or item.total }} questões</p>
+                            </div>
+                            <span class="score-pill">{{ item.percent }}%</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p>Seu histórico ainda está vazio.</p>
+            {% endif %}
+        </article>
+
+        <article class="card">
+            <div class="section-head inside">
+                <div>
+                    <span class="eyebrow">Anotações</span>
+                    <h2>Resumo rápido</h2>
+                </div>
+            </div>
+            {% if notes %}
+                <div class="stack">
+                    {% for item in notes %}
+                        <div class="mini-panel">
+                            <strong>{{ item.title }}</strong>
+                            <p>{{ item.note[:180] }}{% if item.note|length > 180 %}...{% endif %}</p>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p>Suas anotações ainda estão vazias.</p>
+            {% endif %}
+        </article>
+    </div>
+</section>
+
+<section class="danger-zone card">
+    <div>
+        <strong>Reset geral</strong>
+        <p>Apaga aulas concluídas, notas, histórico e banco de erros.</p>
+    </div>
+    <form method="post" action="{{ url_for('reset_progress') }}" data-confirm="Tem certeza que deseja apagar todo o seu progresso?" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-danger">Resetar tudo</button>
+    </form>
+</section>
+{% endblock %}

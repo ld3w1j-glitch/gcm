@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}{{ subject.title }} | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="subject-hero card">
+    <div>
+        <span class="eyebrow">{{ subject.priority_label }}</span>
+        <h1>{{ subject.title }}</h1>
+        <p>{{ subject.summary }}</p>
+        <div class="chip-row">
+            <span class="chip">{{ subject.weight }}</span>
+            <span class="chip">{{ progress.done }}/{{ progress.total }} aulas concluídas</span>
+            <span class="chip">{{ progress.percent }}% completo</span>
+        </div>
+    </div>
+    <div class="hero-side">
+        <div class="metric-box">
+            <small>Progresso</small>
+            <strong>{{ progress.percent }}%</strong>
+        </div>
+        <div class="progress-bar large">
+            <span style="width: {{ progress.percent }}%"></span>
+        </div>
+        <p>Leia a teoria, responda o mini quiz e marque a aula só depois de revisar o ponto principal.</p>
+    </div>
+</section>
+
+<section class="subject-layout">
+    <div class="stack large-gap">
+        {% for lesson in subject.lessons %}
+            <article class="card lesson-card" id="{{ lesson.id }}">
+                <div class="lesson-top">
+                    <div>
+                        <div class="lesson-number">Aula {{ loop.index }}</div>
+                        <h2>{{ lesson.title }}</h2>
+                        <p>{{ lesson.summary }}</p>
+                    </div>
+                    <form method="post" action="{{ url_for('toggle_lesson', slug=subject.slug, lesson_id=lesson.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn {% if lesson.id in completed %}btn-success{% else %}btn-outline{% endif %}">
+                            {% if lesson.id in completed %}Concluída{% else %}Marcar como concluída{% endif %}
+                        </button>
+                    </form>
+                </div>
+
+                {% if lesson.study_points %}
+                    <div class="content-block">
+                        <strong>O que entender</strong>
+                        <ul class="clean-list">
+                            {% for item in lesson.study_points %}
+                                <li>{{ item }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endif %}
+
+                {% if lesson.reading_text %}
+                    <div class="content-block reading-block">
+                        <strong>Leitura guiada</strong>
+                        <p>{{ lesson.reading_text }}</p>
+                    </div>
+                {% endif %}
+
+                <div class="lesson-two-cols">
+                    {% if lesson.exam_focus %}
+                        <div class="content-block">
+                            <strong>Foco provável de prova</strong>
+                            <div class="chip-row">
+                                {% for item in lesson.exam_focus %}
+                                    <span class="chip">{{ item }}</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    {% if lesson.memory_hook %}
+                        <div class="content-block">
+                            <strong>Macete mental</strong>
+                            <p>{{ lesson.memory_hook }}</p>
+                        </div>
+                    {% endif %}
+                </div>
+
+                {% if lesson.quick_revision %}
+                    <div class="content-block">
+                        <strong>Revisão curta</strong>
+                        <ul class="clean-list">
+                            {% for item in lesson.quick_revision %}
+                                <li>{{ item }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endif %}
+
+                {% if lesson.quiz %}
+                    <div class="quiz-section">
+                        <div class="section-head inside">
+                            <div>
+                                <span class="eyebrow">Mini quiz da aula</span>
+                                <h3>Teste se você realmente entendeu</h3>
+                            </div>
+                        </div>
+
+                        <div class="stack quiz-gap">
+                            {% for question in lesson.quiz %}
+                                <article class="question-card" data-correct="{{ question.answer }}">
+                                    <div class="chip-row">
+                                        {% if question.level %}<span class="mini-tag">{{ question.level }}</span>{% endif %}
+                                        {% if question.connection %}<span class="mini-tag">{{ question.connection }}</span>{% endif %}
+                                    </div>
+                                    <h4>{{ loop.index }}. {{ question.question }}</h4>
+                                    <div class="options-grid">
+                                        {% for key, value in question.options.items() %}
+                                            <label class="option-item">
+                                                <input type="radio" name="{{ question.id }}" value="{{ key }}">
+                                                <span><strong>{{ key|upper }})</strong> {{ value }}</span>
+                                            </label>
+                                        {% endfor %}
+                                    </div>
+                                    <div class="question-actions">
+                                        <button type="button" class="btn btn-outline js-check-question">Conferir resposta</button>
+                                        <button type="button" class="btn btn-gold js-show-answer">Mostrar gabarito</button>
+                                    </div>
+                                    <div class="answer-box js-feedback" hidden></div>
+                                    <template class="js-explanation">{{ question.explanation }}</template>
+                                </article>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
+            </article>
+        {% endfor %}
+    </div>
+
+    <aside class="stack">
+        <article class="card sticky-card">
+            <span class="eyebrow">Anotações</span>
+            <h2>Seu resumo da matéria</h2>
+            <form method="post" class="notes-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <textarea name="note" placeholder="Escreva os pontos que mais caem, erros que você repetiu e atalhos mentais...">{{ note_text }}</textarea>
+                <button type="submit" class="btn btn-gold btn-full">Salvar anotações</button>
+            </form>
+        </article>
+
+        <article class="card sticky-card">
+            <span class="eyebrow">Ação rápida</span>
+            <h2>Treinar agora</h2>
+            <p>Abra o simulado filtrado por esta matéria para fazer um bloco de questões mais direto.</p>
+            <div class="stack compact-gap">
+                <a class="btn btn-outline btn-full" href="{{ url_for('quiz', subject=subject.slug, quantity='10') }}">10 questões da matéria</a>
+                <a class="btn btn-gold btn-full" href="{{ url_for('quiz', subject=subject.slug, quantity='20') }}">20 questões da matéria</a>
+            </div>
+        </article>
+
+        
+
+        <article class="card sticky-card">
+            <span class="eyebrow">Tutor IA</span>
+            <h2>Tirar dúvida desta matéria</h2>
+            <p>Abra o tutor com o contexto desta disciplina para pedir explicação, revisão e questões.</p>
+            <div class="stack compact-gap">
+                <a class="btn btn-outline btn-full" href="{{ url_for('ai_tutor', subject=subject.slug) }}">Abrir tutor desta matéria</a>
+                <a class="btn btn-gold btn-full" href="{{ url_for('ai_tutor', subject=subject.slug) }}#promptBox">Pedir resumo rápido</a>
+            </div>
+        </article>
+
+        {% if next_lesson and next_lesson.subject.slug != subject.slug %}
+            <article class="card sticky-card">
+                <span class="eyebrow">Depois desta</span>
+                <h2>{{ next_lesson.subject.title }}</h2>
+                <p>{{ next_lesson.lesson.title }}</p>
+                <a class="btn btn-outline btn-full" href="{{ url_for('subject_detail', slug=next_lesson.subject.slug, _anchor=next_lesson.lesson.id) }}">Ir para próxima recomendada</a>
+            </article>
+        {% endif %}
+    </aside>
+</section>
+{% endblock %}

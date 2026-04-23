@@ -1,0 +1,127 @@
+document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll(".js-check-question").forEach((button) => {
+        button.addEventListener("click", () => {
+            const card = button.closest(".question-card");
+            if (!card) return;
+
+            const selected = card.querySelector("input[type='radio']:checked");
+            const feedback = card.querySelector(".js-feedback");
+            const explanation = card.querySelector(".js-explanation")?.innerHTML || "";
+            const correct = (card.dataset.correct || "").toLowerCase();
+
+            if (!feedback) return;
+
+            if (!selected) {
+                feedback.hidden = false;
+                feedback.className = "answer-box wrong js-feedback";
+                feedback.innerHTML = "<strong>Escolha uma alternativa.</strong><p>Marque uma opção antes de conferir.</p>";
+                return;
+            }
+
+            const answer = selected.value.toLowerCase();
+            if (answer === correct) {
+                feedback.hidden = false;
+                feedback.className = "answer-box ok js-feedback";
+                feedback.innerHTML = `<strong>Acertou.</strong><p>${explanation}</p>`;
+            } else {
+                feedback.hidden = false;
+                feedback.className = "answer-box wrong js-feedback";
+                feedback.innerHTML = `<strong>Errou.</strong><p>${explanation}</p>`;
+            }
+        });
+    });
+
+    document.querySelectorAll(".js-show-answer").forEach((button) => {
+        button.addEventListener("click", () => {
+            const card = button.closest(".question-card");
+            if (!card) return;
+
+            const feedback = card.querySelector(".js-feedback");
+            const explanation = card.querySelector(".js-explanation")?.innerHTML || "";
+            const correct = (card.dataset.correct || "").toUpperCase();
+
+            if (!feedback) return;
+            feedback.hidden = false;
+            feedback.className = "answer-box ok js-feedback";
+            feedback.innerHTML = `<strong>Gabarito: ${correct}</strong><p>${explanation}</p>`;
+        });
+    });
+
+    document.querySelectorAll(".option-item input[type='radio']").forEach((input) => {
+        input.addEventListener("change", () => {
+            const groupName = input.name;
+            document.querySelectorAll(`input[name='${groupName}']`).forEach((item) => {
+                item.closest(".option-item")?.classList.remove("selected");
+            });
+            input.closest(".option-item")?.classList.add("selected");
+        });
+    });
+
+    document.querySelectorAll("form[data-confirm]").forEach((form) => {
+        form.addEventListener("submit", (event) => {
+            const message = form.getAttribute("data-confirm") || "Tem certeza?";
+            if (!window.confirm(message)) {
+                event.preventDefault();
+            }
+        });
+    });
+
+    const timerDisplay = document.getElementById("quizTimer");
+    const elapsedField = document.getElementById("elapsedSeconds");
+    if (timerDisplay && elapsedField) {
+        const startedAt = Date.now();
+        const tick = () => {
+            const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+            const minutes = String(Math.floor(elapsed / 60)).padStart(2, "0");
+            const seconds = String(elapsed % 60).padStart(2, "0");
+            timerDisplay.textContent = `${minutes}:${seconds}`;
+            elapsedField.value = String(elapsed);
+        };
+        tick();
+        setInterval(tick, 1000);
+    }
+});
+
+
+document.addEventListener("DOMContentLoaded", () => {
+    const keyInput = document.getElementById("agentApiKey");
+    const modelSelect = document.getElementById("agentModel");
+    const rememberCheck = document.getElementById("rememberAgentConfig");
+    const messageBox = document.getElementById("agentMessage");
+
+    if (keyInput && modelSelect && rememberCheck) {
+        const savedKey = window.localStorage.getItem("gcm_agent_api_key") || "";
+        const savedModel = window.localStorage.getItem("gcm_agent_model") || "";
+
+        if (savedKey) {
+            keyInput.value = savedKey;
+            rememberCheck.checked = true;
+        }
+        if (savedModel) {
+            modelSelect.value = savedModel;
+        }
+
+        const persistConfig = () => {
+            if (rememberCheck.checked) {
+                window.localStorage.setItem("gcm_agent_api_key", keyInput.value);
+                window.localStorage.setItem("gcm_agent_model", modelSelect.value);
+            } else {
+                window.localStorage.removeItem("gcm_agent_api_key");
+                window.localStorage.removeItem("gcm_agent_model");
+            }
+        };
+
+        keyInput.addEventListener("input", persistConfig);
+        modelSelect.addEventListener("change", persistConfig);
+        rememberCheck.addEventListener("change", persistConfig);
+    }
+
+    document.querySelectorAll(".js-prompt-fill").forEach((button) => {
+        button.addEventListener("click", () => {
+            if (messageBox) {
+                messageBox.value = button.dataset.prompt || "";
+                messageBox.focus();
+            }
+        });
+    });
+});

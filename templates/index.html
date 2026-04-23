@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Início | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="hero">
+    <div class="hero-copy">
+        <span class="eyebrow">Prepare-se para a prova</span>
+        <h1 class="poster-title">{{ exam_info.hero_title }}</h1>
+        <h2 class="poster-subtitle">{{ exam_info.hero_subtitle }}</h2>
+        <p class="hero-text">{{ exam_info.hero_support }}</p>
+
+        <div class="hero-actions">
+            {% if current_user.is_authenticated %}
+                <a class="btn btn-gold" href="{{ url_for('dashboard') }}">Ir para o dashboard</a>
+                <a class="btn btn-outline" href="{{ url_for('continue_study') }}">Continuar estudando</a>
+            {% else %}
+                <a class="btn btn-gold" href="{{ url_for('register') }}">Começar agora</a>
+                <a class="btn btn-outline" href="{{ url_for('login') }}">Já tenho conta</a>
+            {% endif %}
+        </div>
+
+        <div class="chip-row">
+            {% for item in exam_info.feature_bar %}
+                <span class="chip">{{ item }}</span>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="hero-card card">
+        <div class="hero-badge">Meta</div>
+        <h3>Use o site como central de estudo</h3>
+        <p>Português, lógica, informática, história de Pouso Alegre e direito em um lugar só, com teoria + quiz + revisão.</p>
+        <div class="metric-grid three">
+            <div class="metric-box">
+                <small>Matérias</small>
+                <strong>{{ subjects|length }}</strong>
+            </div>
+            <div class="metric-box">
+                <small>Aulas</small>
+                <strong>{{ edital_map | sum(attribute='lessons') }}</strong>
+            </div>
+            <div class="metric-box">
+                <small>Foco</small>
+                <strong>nota alta</strong>
+            </div>
+        </div>
+        <div class="hero-note">
+            <strong>Estratégia:</strong> teoria primeiro, depois banco de questões e revisão por erro.
+        </div>
+        {% if next_lesson %}
+            <div class="hero-note accent-note">
+                <strong>Próxima aula:</strong> {{ next_lesson.subject.title }} · {{ next_lesson.lesson.title }}
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+{% if next_lesson %}
+<section class="section">
+    <article class="card quick-start-card">
+        <div>
+            <span class="eyebrow">Continue de onde parou</span>
+            <h2>{{ next_lesson.subject.title }}</h2>
+            <p>{{ next_lesson.lesson.title }}</p>
+        </div>
+        <a class="btn btn-gold" href="{{ url_for('subject_detail', slug=next_lesson.subject.slug, _anchor=next_lesson.lesson.id) }}">Abrir próxima aula</a>
+    </article>
+</section>
+{% endif %}
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <span class="eyebrow">Mapa do edital</span>
+            <h2>O que você já pode estudar aqui</h2>
+        </div>
+    </div>
+    <div class="cards three">
+        {% for item in edital_map %}
+            <article class="card">
+                <div class="subject-top">
+                    <strong>{{ item.title }}</strong>
+                    <span class="mini-tag">{{ item.priority }}</span>
+                </div>
+                <p>Peso/ênfase: {{ item.weight }}</p>
+                <p>{{ item.lessons }} aulas disponíveis.</p>
+                {% if current_user.is_authenticated %}
+                    <a class="link-line" href="{{ url_for('subject_detail', slug=item.slug) }}">Abrir matéria</a>
+                {% endif %}
+            </article>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <span class="eyebrow">Como tirar mais do site</span>
+            <h2>Use assim</h2>
+        </div>
+    </div>
+    <div class="cards four">
+        {% for card in guide_cards %}
+            <article class="card compact-card">
+                <strong>{{ card.title }}</strong>
+                <p>{{ card.text }}</p>
+            </article>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <span class="eyebrow">Leis que merecem volta constante</span>
+            <h2>Revisão curta e prática</h2>
+        </div>
+    </div>
+    <div class="cards two">
+        {% for law in law_highlights %}
+            <article class="card">
+                <strong>{{ law.title }}</strong>
+                <ul class="clean-list">
+                    {% for point in law.points %}
+                        <li>{{ point }}</li>
+                    {% endfor %}
+                </ul>
+            </article>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="section cta-card">
+    <div>
+        <h2>Seu site ficou mais guiado</h2>
+        <p>Agora ele já traz caminho de continuidade, simulado com quantidade de questões e banco de erros com remoção individual.</p>
+    </div>
+    {% if current_user.is_authenticated %}
+        <a class="btn btn-gold" href="{{ url_for('quiz') }}">Abrir simulado</a>
+    {% else %}
+        <a class="btn btn-gold" href="{{ url_for('register') }}">Criar conta e começar</a>
+    {% endif %}
+</section>
+{% endblock %}

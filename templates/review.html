@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Banco de erros | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="section-head">
+    <div>
+        <span class="eyebrow">Banco de erros</span>
+        <h1>Seu ponto mais importante de revisão</h1>
+        <p>Aqui ficam as questões que você ainda precisa vencer.</p>
+    </div>
+    {% if questions %}
+        <div class="filter-actions">
+            <a class="btn btn-outline" href="{{ url_for('quiz', source='errors') }}">Fazer simulado só com erros</a>
+            <form method="post" action="{{ url_for('clear_error_bank') }}" data-confirm="Deseja limpar todo o banco de erros?" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger">Limpar banco</button>
+            </form>
+        </div>
+    {% endif %}
+</section>
+
+{% if questions %}
+    <div class="stack large-gap">
+        {% for question in questions %}
+            <article class="card">
+                <div class="review-card-head">
+                    <div class="chip-row">
+                        <span class="mini-tag">{{ question.subject }}</span>
+                        {% if question.level %}<span class="mini-tag">{{ question.level }}</span>{% endif %}
+                    </div>
+                    <form method="post" action="{{ url_for('remove_error_item', question_id=question.id) }}" class="inline-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-outline">Remover</button>
+                    </form>
+                </div>
+                <h3>{{ loop.index }}. {{ question.question }}</h3>
+                <div class="options-grid static-options">
+                    {% for key, value in question.options.items() %}
+                        <div class="option-item {% if key == question.answer %}selected{% endif %}">
+                            <span><strong>{{ key|upper }})</strong> {{ value }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+                <div class="answer-box ok">
+                    <strong>Gabarito: {{ question.answer|upper }}</strong>
+                    <p>{{ question.explanation }}</p>
+                </div>
+            </article>
+        {% endfor %}
+    </div>
+{% else %}
+    <article class="card">
+        <h2>Seu banco de erros está vazio</h2>
+        <p>Faça um simulado e as questões erradas vão aparecer aqui automaticamente.</p>
+        <a class="btn btn-gold" href="{{ url_for('quiz') }}">Abrir simulado</a>
+    </article>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Plano | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="section-head">
+    <div>
+        <span class="eyebrow">Plano de estudo</span>
+        <h1>Rota prática para nota boa</h1>
+        <p>Não basta só ler. Leia, faça questão, corrija e revise erro.</p>
+    </div>
+</section>
+
+<section class="cards two">
+    {% for phase in study_plan %}
+        <article class="card">
+            <div class="subject-top">
+                <strong>{{ phase.phase }}</strong>
+                <span class="mini-tag">{{ phase.priority }}</span>
+            </div>
+            <p>{{ phase.goal }}</p>
+            <ul class="clean-list">
+                {% for step in phase.steps %}
+                    <li>{{ step }}</li>
+                {% endfor %}
+            </ul>
+        </article>
+    {% endfor %}
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <span class="eyebrow">Leis que merecem rotina</span>
+            <h2>Volte nelas com frequência</h2>
+        </div>
+    </div>
+    <div class="cards two">
+        {% for law in law_highlights %}
+            <article class="card">
+                <strong>{{ law.title }}</strong>
+                <ul class="clean-list">
+                    {% for point in law.points %}
+                        <li>{{ point }}</li>
+                    {% endfor %}
+                </ul>
+            </article>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}
