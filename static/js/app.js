@@ -85,33 +85,52 @@ document.addEventListener("DOMContentLoaded", () => {
 
 document.addEventListener("DOMContentLoaded", () => {
     const keyInput = document.getElementById("agentApiKey");
+    const providerSelect = document.getElementById("agentProvider");
     const modelSelect = document.getElementById("agentModel");
     const rememberCheck = document.getElementById("rememberAgentConfig");
     const messageBox = document.getElementById("agentMessage");
 
-    if (keyInput && modelSelect && rememberCheck) {
+    if (keyInput && providerSelect && modelSelect && rememberCheck) {
         const savedKey = window.localStorage.getItem("gcm_agent_api_key") || "";
+        const savedProvider = window.localStorage.getItem("gcm_agent_provider") || "";
         const savedModel = window.localStorage.getItem("gcm_agent_model") || "";
+
+        const syncModelWithProvider = () => {
+            const provider = providerSelect.value || "gemini";
+            const selectedOption = modelSelect.options[modelSelect.selectedIndex];
+            if (!selectedOption || selectedOption.dataset.provider !== provider) {
+                const firstForProvider = Array.from(modelSelect.options).find((option) => option.dataset.provider === provider);
+                if (firstForProvider) modelSelect.value = firstForProvider.value;
+            }
+        };
 
         if (savedKey) {
             keyInput.value = savedKey;
             rememberCheck.checked = true;
         }
+        if (savedProvider) {
+            providerSelect.value = savedProvider;
+        }
         if (savedModel) {
             modelSelect.value = savedModel;
         }
+        syncModelWithProvider();
 
         const persistConfig = () => {
+            syncModelWithProvider();
             if (rememberCheck.checked) {
                 window.localStorage.setItem("gcm_agent_api_key", keyInput.value);
+                window.localStorage.setItem("gcm_agent_provider", providerSelect.value);
                 window.localStorage.setItem("gcm_agent_model", modelSelect.value);
             } else {
                 window.localStorage.removeItem("gcm_agent_api_key");
+                window.localStorage.removeItem("gcm_agent_provider");
                 window.localStorage.removeItem("gcm_agent_model");
             }
         };
 
         keyInput.addEventListener("input", persistConfig);
+        providerSelect.addEventListener("change", persistConfig);
         modelSelect.addEventListener("change", persistConfig);
         rememberCheck.addEventListener("change", persistConfig);
     }
@@ -123,5 +142,32 @@ document.addEventListener("DOMContentLoaded", () => {
                 messageBox.focus();
             }
         });
+    });
+});
+
+
+document.addEventListener("DOMContentLoaded", () => {
+    const geminiConfigForm = document.getElementById("geminiConfigForm");
+    if (!geminiConfigForm) return;
+
+    geminiConfigForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const keyInput = document.getElementById("agentApiKey");
+        const providerSelect = document.getElementById("agentProvider");
+        const modelSelect = document.getElementById("agentModel");
+        const rememberCheck = document.getElementById("rememberAgentConfig");
+
+        if (!keyInput || !providerSelect || !modelSelect || !rememberCheck) return;
+        if (rememberCheck.checked) {
+            window.localStorage.setItem("gcm_agent_api_key", keyInput.value);
+            window.localStorage.setItem("gcm_agent_provider", providerSelect.value);
+            window.localStorage.setItem("gcm_agent_model", modelSelect.value);
+            window.alert("Configuração salva neste navegador.");
+        } else {
+            window.localStorage.removeItem("gcm_agent_api_key");
+            window.localStorage.removeItem("gcm_agent_provider");
+            window.localStorage.removeItem("gcm_agent_model");
+            window.alert("Configuração removida deste navegador.");
+        }
     });
 });

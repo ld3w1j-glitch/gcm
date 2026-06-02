@@ -6,6 +6,8 @@ import operator as op
 import os
 import random
 import secrets
+import urllib.error
+import urllib.request
 from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -34,7 +36,20 @@ except Exception:  # pragma: no cover - optional dependency in local validation
 
     AGENTS_AVAILABLE = False
 
-from data import EDITAL_MAP, EXAM_INFO, GUIDE_CARDS, LAW_HIGHLIGHTS, QUIZ_QUESTIONS, STUDY_PLAN, SUBJECTS
+from data import (
+    CONTEST_PHASES,
+    EDITAL_MAP,
+    EXAM_INFO,
+    GUIDE_CARDS,
+    LAW_HIGHLIGHTS,
+    QUIZ_QUESTIONS,
+    RETIFICATION_CHANGES,
+    RETIFICATION_INFO,
+    STUDY_PLAN,
+    SUBJECTS,
+    TIE_BREAKER_ORDER,
+    UPDATED_SCHEDULE,
+)
 
 
 def _env_flag(name: str, default: bool = False) -> bool:
@@ -58,9 +73,22 @@ app.config["PREFERRED_URL_SCHEME"] = "https" if app.config["SESSION_COOKIE_SECUR
 app.config["QUIZ_DEFAULT_LIMIT"] = int(os.environ.get("QUIZ_DEFAULT_LIMIT", "15"))
 app.config["QUIZ_MAX_HISTORY"] = int(os.environ.get("QUIZ_MAX_HISTORY", "25"))
 
-SUPPORTED_AGENT_MODELS = ["gpt-5.4-mini", "gpt-5.4", "gpt-5.4-nano", "gpt-4.1"]
-DEFAULT_AGENT_MODEL = "gpt-5.4-mini"
-LEGACY_AGENT_MODEL_MAP = {"gpt-5.4-thinking": DEFAULT_AGENT_MODEL}
+AI_PROVIDERS = {"gemini": "Gemini", "openai": "OpenAI"}
+DEFAULT_AI_PROVIDER = os.environ.get("AI_PROVIDER", "gemini").strip().lower()
+if DEFAULT_AI_PROVIDER not in AI_PROVIDERS:
+    DEFAULT_AI_PROVIDER = "gemini"
+
+GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"]
+OPENAI_AGENT_MODELS = ["gpt-5.4-mini", "gpt-5.4", "gpt-5.4-nano", "gpt-4.1"]
+SUPPORTED_AGENT_MODELS = GEMINI_MODELS + OPENAI_AGENT_MODELS
+DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+if DEFAULT_GEMINI_MODEL not in GEMINI_MODELS:
+    DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-5.4-mini").strip() or "gpt-5.4-mini"
+if DEFAULT_OPENAI_MODEL not in OPENAI_AGENT_MODELS:
+    DEFAULT_OPENAI_MODEL = "gpt-5.4-mini"
+DEFAULT_AGENT_MODEL = DEFAULT_GEMINI_MODEL if DEFAULT_AI_PROVIDER == "gemini" else DEFAULT_OPENAI_MODEL
+LEGACY_AGENT_MODEL_MAP = {"gpt-5.4-thinking": DEFAULT_OPENAI_MODEL}
 AGENT_HISTORY_LIMIT = 16
 _ALLOWED_OPERATORS = {
     ast.Add: op.add,
@@ -200,12 +228,37 @@ def calcular(expressao: str) -> str:
     return str(result)
 
 
-def normalize_agent_model(model: str) -> str:
+def normalize_ai_provider(provider: str | None) -> str:
+    provider = (provider or DEFAULT_AI_PROVIDER).strip().lower()
+    return provider if provider in AI_PROVIDERS else DEFAULT_AI_PROVIDER
+
+
+def normalize_agent_model(model: str, provider: str | None = None) -> str:
+    provider = normalize_ai_provider(provider)
     model = (model or "").strip()
     model = LEGACY_AGENT_MODEL_MAP.get(model, model)
-    if model not in SUPPORTED_AGENT_MODELS:
-        return DEFAULT_AGENT_MODEL
+    allowed_models = GEMINI_MODELS if provider == "gemini" else OPENAI_AGENT_MODELS
+    default_model = DEFAULT_GEMINI_MODEL if provider == "gemini" else DEFAULT_OPENAI_MODEL
+    if model not in allowed_models:
+        return default_model
     return model
+
+
+def _message_text(message: dict[str, Any]) -> str:
+    content = message.get("content", "")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: list[str] = []
+        for item in content:
+            if isinstance(item, dict):
+                value = item.get("text") or item.get("content") or item.get("value")
+                if value:
+                    parts.append(str(value))
+            elif item is not None:
+                parts.append(str(item))
+        return "\n".join(parts).strip()
+    return str(content or "")
 
 
 def build_subject_context(subject_slug: str) -> str:
@@ -246,7 +299,7 @@ def build_study_agent(subject_slug: str = "", model: str | None = None) -> Agent
 
     return Agent(
         name="Tutor IA da Plataforma",
-        model=normalize_agent_model(model or DEFAULT_AGENT_MODEL),
+        model=normalize_agent_model(model or DEFAULT_OPENAI_MODEL, "openai"),
         instructions=instructions,
         tools=[hora_brasil, calcular],
     )
@@ -260,6 +313,66 @@ def trim_agent_history(history: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def extract_agent_reply_text(result: Any) -> str:
     return str(getattr(result, "final_output", None) or "O agente não retornou texto final nesta execução.")
+
+
+def build_tutor_instruction(subject_slug: str = "") -> str:
+    instruction = (
+        "Você é um tutor de estudos em português do Brasil dentro de uma plataforma para concurso da Guarda Municipal. "
+        "Explique com clareza, de forma direta e organizada. "
+        "Quando fizer sentido, responda em passos curtos, resuma pontos-chave e proponha uma mini revisão final. "
+        "Quando o usuário pedir ajuda com prova, foque em entendimento, revisão, exemplos e estratégia de estudo. "
+        "Não invente datas do edital; quando falar do cronograma, use apenas os dados apresentados no site ou peça confirmação do edital atualizado."
+    )
+    subject_context = build_subject_context(subject_slug)
+    if subject_context:
+        instruction += f" Contexto adicional da matéria aberta no site: {subject_context}"
+    return instruction
+
+
+def call_gemini_tutor(api_key: str, model: str, user_text: str, subject_slug: str, messages: list[dict[str, Any]]) -> str:
+    contents: list[dict[str, Any]] = []
+    for message in messages[-10:]:
+        role = message.get("role")
+        text = _message_text(message).strip()
+        if not text or role not in {"user", "assistant"}:
+            continue
+        contents.append({"role": "user" if role == "user" else "model", "parts": [{"text": text}]})
+
+    contents.append({"role": "user", "parts": [{"text": user_text}]})
+    payload = {
+        "systemInstruction": {"parts": [{"text": build_tutor_instruction(subject_slug)}]},
+        "contents": contents,
+        "generationConfig": {"temperature": 0.35, "topP": 0.9},
+    }
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    request_obj = urllib.request.Request(
+        endpoint,
+        data=body,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key,
+        },
+    )
+
+    try:
+        with urllib.request.urlopen(request_obj, timeout=45) as response:
+            response_data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        error_body = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Gemini retornou HTTP {exc.code}: {error_body[:500]}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"Não consegui conectar ao Gemini: {exc.reason}") from exc
+
+    candidates = response_data.get("candidates") or []
+    if not candidates:
+        feedback = response_data.get("promptFeedback") or {}
+        raise RuntimeError(f"Gemini não retornou resposta. Detalhe: {feedback}")
+
+    parts = candidates[0].get("content", {}).get("parts", [])
+    text = "\n".join(str(part.get("text", "")) for part in parts if isinstance(part, dict) and part.get("text"))
+    return text.strip() or "O Gemini respondeu, mas não retornou texto."
 
 
 @login_manager.user_loader
@@ -502,7 +615,12 @@ def inject_globals() -> dict[str, Any]:
         "csrf_token": get_csrf_token,
         "agent_available": AGENTS_AVAILABLE,
         "agent_models": SUPPORTED_AGENT_MODELS,
+        "gemini_models": GEMINI_MODELS,
+        "openai_agent_models": OPENAI_AGENT_MODELS,
+        "ai_providers": AI_PROVIDERS,
+        "default_ai_provider": DEFAULT_AI_PROVIDER,
         "default_agent_model": DEFAULT_AGENT_MODEL,
+        "retification_info": RETIFICATION_INFO,
     }
 
 
@@ -643,6 +761,19 @@ def continue_study():
 @login_required
 def guide():
     return render_template("guide.html", guide_cards=GUIDE_CARDS, law_highlights=LAW_HIGHLIGHTS, edital_map=EDITAL_MAP)
+
+
+@app.route("/retificacao")
+@login_required
+def retification():
+    return render_template(
+        "retification.html",
+        retification_info=RETIFICATION_INFO,
+        retification_changes=RETIFICATION_CHANGES,
+        updated_schedule=UPDATED_SCHEDULE,
+        tie_breaker_order=TIE_BREAKER_ORDER,
+        contest_phases=CONTEST_PHASES,
+    )
 
 
 @app.route("/subject/<slug>", methods=["GET", "POST"])
@@ -809,13 +940,26 @@ def reset_progress():
     return redirect(url_for("dashboard"))
 
 
+@app.route("/configuracao-ia")
+@login_required
+def ai_config():
+    provider = normalize_ai_provider(request.args.get("provider", DEFAULT_AI_PROVIDER))
+    model = normalize_agent_model(request.args.get("model", DEFAULT_AGENT_MODEL), provider)
+    return render_template(
+        "ai_config.html",
+        current_provider=provider,
+        current_model=model,
+    )
+
+
 @app.route("/tutor-ia", methods=["GET", "POST"])
 @login_required
 def ai_tutor():
     subject_slug = request.values.get("subject", "").strip()
     selected_subject = get_subject(subject_slug) if subject_slug else None
     messages = current_user.get_agent_history()
-    current_model = normalize_agent_model(request.values.get("model", DEFAULT_AGENT_MODEL))
+    current_provider = normalize_ai_provider(request.values.get("provider", DEFAULT_AI_PROVIDER))
+    current_model = normalize_agent_model(request.values.get("model", DEFAULT_AGENT_MODEL), current_provider)
 
     if request.method == "POST":
         action = request.form.get("action", "send")
@@ -824,41 +968,48 @@ def ai_tutor():
             current_user.save_agent_history([])
             db.session.commit()
             flash("Conversa do tutor apagada.", "info")
-            return redirect(url_for("ai_tutor", subject=subject_slug or None))
+            return redirect(url_for("ai_tutor", subject=subject_slug or None, provider=current_provider, model=current_model))
 
-        api_key = request.form.get("api_key", "").strip() or os.environ.get("OPENAI_API_KEY", "").strip()
-        current_model = normalize_agent_model(request.form.get("model", DEFAULT_AGENT_MODEL))
+        current_provider = normalize_ai_provider(request.form.get("provider", DEFAULT_AI_PROVIDER))
+        current_model = normalize_agent_model(request.form.get("model", DEFAULT_AGENT_MODEL), current_provider)
+        env_key_name = "GEMINI_API_KEY" if current_provider == "gemini" else "OPENAI_API_KEY"
+        api_key = request.form.get("api_key", "").strip() or os.environ.get(env_key_name, "").strip()
         user_text = request.form.get("message", "").strip()
 
-        if not AGENTS_AVAILABLE:
+        if current_provider == "openai" and not AGENTS_AVAILABLE:
             flash("O pacote openai-agents não está instalado no ambiente do site. Instale as dependências e tente de novo.", "danger")
-            return redirect(url_for("ai_tutor", subject=subject_slug or None))
+            return redirect(url_for("ai_tutor", subject=subject_slug or None, provider=current_provider, model=current_model))
 
         if not api_key:
-            flash("Cole sua chave da API para conversar com o tutor, ou configure OPENAI_API_KEY no servidor.", "danger")
-            return redirect(url_for("ai_tutor", subject=subject_slug or None))
+            flash(f"Cole sua chave da API ou configure {env_key_name} no servidor.", "danger")
+            return redirect(url_for("ai_tutor", subject=subject_slug or None, provider=current_provider, model=current_model))
 
         if not user_text:
             flash("Digite uma pergunta para o tutor.", "warning")
-            return redirect(url_for("ai_tutor", subject=subject_slug or None))
+            return redirect(url_for("ai_tutor", subject=subject_slug or None, provider=current_provider, model=current_model))
 
         try:
-            os.environ["OPENAI_API_KEY"] = api_key
-            agent = build_study_agent(subject_slug, current_model)
-            if agent is None:
-                raise RuntimeError("Dependência do agente indisponível no servidor.")
+            if current_provider == "gemini":
+                reply_text = call_gemini_tutor(api_key, current_model, user_text, subject_slug, messages)
+                history = trim_agent_history(messages + [{"role": "user", "content": user_text}, {"role": "assistant", "content": reply_text}])
+            else:
+                os.environ["OPENAI_API_KEY"] = api_key
+                agent = build_study_agent(subject_slug, current_model)
+                if agent is None:
+                    raise RuntimeError("Dependência do agente indisponível no servidor.")
 
-            run_input: str | list[dict[str, Any]]
-            run_input = user_text if not messages else messages + [{"role": "user", "content": user_text}]
-            result = Runner.run_sync(agent, run_input)
-            history = trim_agent_history(result.to_input_list())
+                run_input: str | list[dict[str, Any]]
+                run_input = user_text if not messages else messages + [{"role": "user", "content": user_text}]
+                result = Runner.run_sync(agent, run_input)
+                history = trim_agent_history(result.to_input_list())
+
             current_user.save_agent_history(history)
             db.session.commit()
             flash("Resposta do tutor recebida.", "success")
-            return redirect(url_for("ai_tutor", subject=subject_slug or None, model=current_model))
+            return redirect(url_for("ai_tutor", subject=subject_slug or None, provider=current_provider, model=current_model))
         except Exception as exc:  # noqa: BLE001
             flash(f"Falha ao executar o tutor IA: {exc}", "danger")
-            return redirect(url_for("ai_tutor", subject=subject_slug or None, model=current_model))
+            return redirect(url_for("ai_tutor", subject=subject_slug or None, provider=current_provider, model=current_model))
 
     subject_prompts = []
     if selected_subject:
@@ -874,6 +1025,7 @@ def ai_tutor():
         messages=messages,
         selected_subject=selected_subject,
         selected_subject_slug=subject_slug,
+        current_provider=current_provider,
         current_model=current_model,
         subject_options=SUBJECTS,
         subject_prompts=subject_prompts,

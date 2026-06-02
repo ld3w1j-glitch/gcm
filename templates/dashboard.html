@@ -1,6 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Dashboard | {{ exam_info.title }}{% endblock %}
 {% block content %}
+<section class="card update-banner dashboard-update">
+    <div>
+        <span class="eyebrow">Atualização do edital</span>
+        <h2>{{ retification_info.main_alert }}</h2>
+        <p>Cronograma e critérios foram ajustados conforme a Retificação nº 01.</p>
+    </div>
+    <a class="btn btn-gold" href="{{ url_for('retification') }}">Abrir retificação</a>
+</section>
+
 <section class="section-head">
     <div>
         <span class="eyebrow">Seu painel</span>

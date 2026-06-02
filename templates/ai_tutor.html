@@ -19,6 +19,7 @@
                 </div>
                 <div class="chip-row">
                     {% if selected_subject %}<span class="chip">{{ selected_subject.title }}</span>{% endif %}
+                    <span class="chip">{{ ai_providers[current_provider] }}</span>
                     <span class="chip">{{ current_model }}</span>
                 </div>
             </div>
@@ -82,22 +83,42 @@
                         </select>
                     </label>
                     <label>
+                        <span>Provedor</span>
+                        <select name="provider" id="agentProvider">
+                            {% for provider_key, provider_label in ai_providers.items() %}
+                                <option value="{{ provider_key }}" {% if provider_key == current_provider %}selected{% endif %}>{{ provider_label }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label>
                         <span>Modelo</span>
                         <select name="model" id="agentModel">
-                            {% for model in agent_models %}
-                                <option value="{{ model }}" {% if model == current_model %}selected{% endif %}>{{ model }}</option>
-                            {% endfor %}
+                            <optgroup label="Gemini">
+                                {% for model in gemini_models %}
+                                    <option value="{{ model }}" data-provider="gemini" {% if model == current_model %}selected{% endif %}>{{ model }}</option>
+                                {% endfor %}
+                            </optgroup>
+                            <optgroup label="OpenAI">
+                                {% for model in openai_agent_models %}
+                                    <option value="{{ model }}" data-provider="openai" {% if model == current_model %}selected{% endif %}>{{ model }}</option>
+                                {% endfor %}
+                            </optgroup>
                         </select>
                     </label>
                 </div>
 
+                <div class="mini-panel">
+                    <strong>Configuração do Gemini</strong>
+                    <p>Escolha <strong>Gemini</strong>, cole sua chave da API e selecione o modelo. No Railway, você também pode configurar a variável <strong>GEMINI_API_KEY</strong> para não precisar colar a chave toda vez.</p>
+                </div>
+
                 <label>
                     <span>Chave da API</span>
-                    <input type="password" name="api_key" id="agentApiKey" placeholder="Cole sua chave aqui para conversar com o tutor">
+                    <input type="password" name="api_key" id="agentApiKey" placeholder="Cole sua chave Gemini ou OpenAI aqui">
                 </label>
                 <label class="inline-check">
                     <input type="checkbox" id="rememberAgentConfig">
-                    <span>Lembrar chave e modelo só neste navegador</span>
+                    <span>Lembrar chave, provedor e modelo apenas neste navegador</span>
                 </label>
 
                 {% if selected_subject %}
@@ -128,10 +149,11 @@
                 </div>
             </form>
 
-            <form method="post" action="{{ url_for('ai_tutor', subject=selected_subject_slug, model=current_model) }}" data-confirm="Tem certeza que deseja apagar a conversa do tutor?" class="tutor-clear-form">
+            <form method="post" action="{{ url_for('ai_tutor', subject=selected_subject_slug, provider=current_provider, model=current_model) }}" data-confirm="Tem certeza que deseja apagar a conversa do tutor?" class="tutor-clear-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="action" value="clear">
                 <input type="hidden" name="subject" value="{{ selected_subject_slug }}">
+                <input type="hidden" name="provider" value="{{ current_provider }}">
                 <input type="hidden" name="model" value="{{ current_model }}">
                 <button type="submit" class="btn btn-outline">Limpar conversa</button>
             </form>
@@ -154,7 +176,7 @@
         <article class="card sticky-card">
             <span class="eyebrow">Importante</span>
             <h2>Como a chave funciona</h2>
-            <p>A chave da API não fica gravada no banco do site. Se você marcar para lembrar, ela fica salva apenas no seu navegador.</p>
+            <p>A chave da API não fica gravada no banco do site. Se você marcar para lembrar, ela fica salva apenas no seu navegador. Para produção, configure <strong>GEMINI_API_KEY</strong> nas variáveis do servidor.</p>
         </article>
 
         <article class="card sticky-card">

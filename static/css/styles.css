@@ -860,3 +860,119 @@ textarea {
 .tutor-clear-form {
     margin-top: 1rem;
 }
+
+.update-banner,
+.retification-hero,
+.retification-layout,
+.compare-grid {
+    display: grid;
+    gap: 1rem;
+}
+
+.update-banner,
+.retification-hero {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    border-color: rgba(243, 208, 138, 0.36);
+    background:
+        radial-gradient(circle at 10% 10%, rgba(243, 208, 138, 0.12), transparent 28%),
+        linear-gradient(180deg, rgba(13, 31, 58, 0.96), rgba(8, 17, 31, 0.92));
+}
+
+.dashboard-update {
+    margin-bottom: 1.5rem;
+}
+
+.retification-hero h1 {
+    margin: 0.65rem 0;
+    font-size: clamp(2.1rem, 5vw, 4.1rem);
+    line-height: 1;
+    letter-spacing: -0.04em;
+}
+
+.alert-panel {
+    max-width: 360px;
+    padding: 1.2rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(255, 125, 125, 0.34);
+    background: rgba(255, 125, 125, 0.08);
+    display: grid;
+    gap: 0.65rem;
+}
+
+.change-card {
+    display: grid;
+    gap: 1rem;
+}
+
+.compare-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.compare-grid > div {
+    padding: 1rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(243, 208, 138, 0.12);
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.compare-grid small,
+.schedule-row small {
+    color: var(--gold-2);
+}
+
+.retification-layout {
+    grid-template-columns: 1.2fr 0.8fr;
+    align-items: start;
+}
+
+.schedule-list {
+    display: grid;
+    gap: 0.85rem;
+    max-height: 680px;
+    overflow: auto;
+    padding-right: 0.35rem;
+}
+
+.schedule-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(243, 208, 138, 0.12);
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.ordered-list {
+    padding-left: 1.4rem;
+}
+
+@media (max-width: 1080px) {
+    .update-banner,
+    .retification-hero,
+    .retification-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .alert-panel {
+        max-width: none;
+    }
+}
+
+@media (max-width: 720px) {
+    .compare-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .schedule-row,
+    .update-banner {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .update-banner .btn {
+        width: 100%;
+    }
+}

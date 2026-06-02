@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}API Gemini | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="section-head">
+    <div>
+        <span class="eyebrow">Configuração</span>
+        <h1>API do Gemini</h1>
+        <p>Configure a chave do Gemini para usar o tutor IA dentro do site. A chave pode ficar apenas no navegador ou ser definida no servidor.</p>
+    </div>
+</section>
+
+<section class="subject-layout">
+    <article class="card">
+        <div class="section-head inside">
+            <div>
+                <span class="eyebrow">Salvar no navegador</span>
+                <h2>Configuração rápida</h2>
+            </div>
+        </div>
+
+        <form class="stack tutor-form" id="geminiConfigForm">
+            <div class="filter-grid tutor-config-grid">
+                <label>
+                    <span>Provedor</span>
+                    <select id="agentProvider" name="provider">
+                        {% for provider_key, provider_label in ai_providers.items() %}
+                            <option value="{{ provider_key }}" {% if provider_key == current_provider %}selected{% endif %}>{{ provider_label }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>
+                    <span>Modelo</span>
+                    <select id="agentModel" name="model">
+                        <optgroup label="Gemini">
+                            {% for model in gemini_models %}
+                                <option value="{{ model }}" data-provider="gemini" {% if model == current_model %}selected{% endif %}>{{ model }}</option>
+                            {% endfor %}
+                        </optgroup>
+                        <optgroup label="OpenAI">
+                            {% for model in openai_agent_models %}
+                                <option value="{{ model }}" data-provider="openai" {% if model == current_model %}selected{% endif %}>{{ model }}</option>
+                            {% endfor %}
+                        </optgroup>
+                    </select>
+                </label>
+            </div>
+
+            <label>
+                <span>Chave da API</span>
+                <input type="password" id="agentApiKey" placeholder="Cole sua GEMINI_API_KEY aqui">
+            </label>
+            <label class="inline-check">
+                <input type="checkbox" id="rememberAgentConfig" checked>
+                <span>Salvar esta configuração apenas neste navegador</span>
+            </label>
+            <div class="split-actions">
+                <button type="submit" class="btn btn-gold">Salvar configuração</button>
+                <a class="btn btn-outline" href="{{ url_for('ai_tutor') }}">Abrir tutor IA</a>
+            </div>
+        </form>
+    </article>
+
+    <aside class="stack">
+        <article class="card sticky-card">
+            <span class="eyebrow">Railway</span>
+            <h2>Configurar no servidor</h2>
+            <p>Em produção, adicione a variável <strong>GEMINI_API_KEY</strong> no Railway. Assim o tutor funciona sem precisar colar a chave em cada conversa.</p>
+        </article>
+        <article class="card sticky-card">
+            <span class="eyebrow">Segurança</span>
+            <h2>Onde a chave fica?</h2>
+            <p>Quando você salva pelo site, ela fica no localStorage do seu navegador. Ela não é gravada no banco de dados do sistema.</p>
+        </article>
+        <article class="card sticky-card">
+            <span class="eyebrow">Modelos</span>
+            <h2>Disponíveis</h2>
+            <p>O padrão foi configurado como <strong>gemini-2.5-flash</strong>, com opções para modelos Flash-Lite e Pro.</p>
+        </article>
+    </aside>
+</section>
+{% endblock %}

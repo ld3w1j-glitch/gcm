@@ -54,6 +54,19 @@
     </div>
 </section>
 
+{% if current_user.is_authenticated %}
+<section class="section">
+    <article class="card update-banner">
+        <div>
+            <span class="eyebrow">Retificação publicada</span>
+            <h2>{{ retification_info.main_alert }}</h2>
+            <p>O site foi atualizado com cronograma, critérios de desempate e fases corrigidas.</p>
+        </div>
+        <a class="btn btn-gold" href="{{ url_for('retification') }}">Ver mudanças</a>
+    </article>
+</section>
+{% endif %}
+
 {% if next_lesson %}
 <section class="section">
     <article class="card quick-start-card">

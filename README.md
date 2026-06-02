@@ -59,3 +59,39 @@ Na primeira execução, o banco será criado automaticamente dentro da pasta `in
 - Aceita chave da API no próprio navegador, sem gravar no banco.
 - Permite conversar com contexto da matéria aberta.
 - Requer a dependência `openai-agents` instalada no ambiente.
+
+## Atualização aplicada nesta entrega
+
+- PDF da Retificação nº 01 analisado e transformado em área própria no site.
+- Nova página `Retificação` com comparativo antes/agora, cronograma atualizado, critérios de desempate e etapas do concurso.
+- Dashboard e início agora exibem alerta da nova data da prova objetiva.
+- Simulado recebeu questões novas sobre a retificação para fixar data da prova, isenção e desempate.
+
+Principais mudanças do edital consideradas:
+
+- Prova objetiva: 02/08/2026 às 09h15.
+- Isenção: 02/06 a 05/06/2026.
+- Inscrições e envio de laudos: 02/06 a 02/07/2026.
+- Desempate: idade igual ou superior a 60 anos passa a ser o primeiro critério.
+- Curso de formação: 15/05 a 23/11/2027, com resultado final em 10/12/2027.
+
+## Configuração da API Gemini
+
+O site agora permite usar o Gemini no Tutor IA.
+
+Opções:
+
+1. Pelo próprio site: entre em **API Gemini**, cole a chave, escolha o provedor **Gemini** e o modelo desejado. A chave fica apenas no navegador do usuário.
+2. Pelo servidor/Railway: configure a variável de ambiente `GEMINI_API_KEY`. Assim o tutor IA usa a chave do servidor quando o campo do formulário estiver vazio.
+
+Variáveis opcionais:
+
+- `AI_PROVIDER=gemini`
+- `GEMINI_MODEL=gemini-2.5-flash`
+- `GEMINI_API_KEY=sua_chave`
+
+Modelos Gemini disponíveis na interface:
+
+- `gemini-2.5-flash`
+- `gemini-2.5-flash-lite`
+- `gemini-2.5-pro`

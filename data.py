@@ -1317,6 +1317,42 @@ QUIZ_QUESTIONS = [{'id': 'quiz-portugues-banca-01',
   'explanation': 'A atuação preventiva municipal alcança o patrimônio histórico e cultural local.',
   'subject_slug': '',
   'lesson_id': '',
+  'lesson_title': ''},
+ {'id': 'retificacao-prova-data',
+  'subject': 'Retificação do edital',
+  'level': 'Atualização oficial',
+  'question': 'Conforme a Retificação nº 01, a data provável da prova objetiva passou a ser:',
+  'options': {'a': '26/07/2026', 'b': '02/08/2026', 'c': '27/09/2026', 'd': '10/12/2027'},
+  'answer': 'b',
+  'explanation': 'A retificação alterou a aplicação da prova objetiva para 02/08/2026, às 09h15.',
+  'subject_slug': '',
+  'lesson_id': '',
+  'lesson_title': ''},
+ {'id': 'retificacao-desempate-idoso',
+  'subject': 'Retificação do edital',
+  'level': 'Atualização oficial',
+  'question': 'Na nova ordem de desempate, qual critério aparece primeiro?',
+  'options': {'a': 'Maior pontuação em Informática',
+              'b': 'Exercício da função de jurado',
+              'c': 'Idade igual ou superior a 60 anos',
+              'd': 'Maior pontuação em Raciocínio Lógico'},
+  'answer': 'c',
+  'explanation': 'A retificação incluiu idade igual ou superior a 60 anos como primeiro critério de desempate.',
+  'subject_slug': '',
+  'lesson_id': '',
+  'lesson_title': ''},
+ {'id': 'retificacao-isencao-prazo',
+  'subject': 'Retificação do edital',
+  'level': 'Atualização oficial',
+  'question': 'Qual é o prazo corrigido para solicitação de isenção?',
+  'options': {'a': '02/06 a 05/06/2026',
+              'b': '02/06 a 02/07/2026',
+              'c': '15/05 a 23/11/2027',
+              'd': '03/08 a 05/08/2026'},
+  'answer': 'a',
+  'explanation': 'O prazo de isenção foi corrigido para 02/06 a 05/06/2026.',
+  'subject_slug': '',
+  'lesson_id': '',
   'lesson_title': ''}]
 
 EDITAL_MAP = [
@@ -1331,3 +1367,95 @@ EDITAL_MAP = [
 ]
 
 PLATFORM_IMAGES = []
+
+
+RETIFICATION_INFO = {
+    "title": "Retificação nº 01 do Edital 01/2026",
+    "published_at": "01/06/2026",
+    "source_label": "IBGP / Município de Pouso Alegre-MG",
+    "summary": "Atualização oficial do cronograma, da data provável da prova objetiva, da ordem das etapas e dos critérios de desempate.",
+    "main_alert": "A prova objetiva passou para 02/08/2026, às 09h15, em turno único.",
+}
+
+RETIFICATION_CHANGES = [
+    {
+        "title": "Prova objetiva antecipada",
+        "before": "27/09/2026",
+        "after": "02/08/2026 às 09h15",
+        "impact": "A rotina de estudos precisa priorizar revisão e simulados antes de agosto.",
+        "tag": "urgente",
+    },
+    {
+        "title": "Solicitação de isenção corrigida",
+        "before": "02/06 a 02/07/2026",
+        "after": "02/06 a 05/06/2026",
+        "impact": "O prazo correto é curto. O site agora destaca essa janela no cronograma.",
+        "tag": "prazo",
+    },
+    {
+        "title": "Inscrições e envio de laudos",
+        "before": "02/06 a 05/06/2026",
+        "after": "02/06 a 02/07/2026",
+        "impact": "A janela de inscrição foi separada da janela de isenção.",
+        "tag": "inscrição",
+    },
+    {
+        "title": "Critério de desempate atualizado",
+        "before": "Maior pontuação nas disciplinas e idade maior ao final.",
+        "after": "Idade igual ou superior a 60 anos passa a ser o primeiro critério, antes das pontuações por disciplina.",
+        "impact": "A página de retificação explica a ordem correta dos critérios.",
+        "tag": "edital",
+    },
+    {
+        "title": "Etapas e responsáveis ajustados",
+        "before": "Quadro de etapas com responsabilidade menos detalhada no fim do fluxo.",
+        "after": "Procedimento de heteroidentificação e curso de formação aparecem com comissão específica do Município e IBGP.",
+        "impact": "O fluxo visual do site foi atualizado para mostrar as fases do concurso com mais clareza.",
+        "tag": "fases",
+    },
+]
+
+TIE_BREAKER_ORDER = [
+    "Idade igual ou superior a 60 anos, conforme o Estatuto do Idoso.",
+    "Maior pontuação em Conhecimentos Específicos — Legislação Específica.",
+    "Maior pontuação em Língua Portuguesa.",
+    "Maior pontuação em História de Pouso Alegre e Geografia Urbana.",
+    "Maior pontuação em Raciocínio Lógico.",
+    "Maior pontuação em Noções de Informática.",
+    "Exercício da função de jurado, comprovado conforme o edital.",
+    "Idade maior.",
+]
+
+CONTEST_PHASES = [
+    {"phase": "1ª etapa", "name": "Prova objetiva", "criterion": "Eliminatória e classificatória", "note": "40 questões, aproveitamento mínimo de 50%."},
+    {"phase": "2ª etapa", "name": "Prova de capacidade física e avaliação de altura", "criterion": "Eliminatória e classificatória", "note": "Até 7 vezes o número de vagas entre os classificados na prova objetiva."},
+    {"phase": "3ª etapa", "name": "Avaliação psicológica", "criterion": "Eliminatória", "note": "Até 5 vezes o número de vagas entre os aptos na capacidade física."},
+    {"phase": "4ª etapa", "name": "Avaliação clínica", "criterion": "Eliminatória", "note": "Todos os aptos na avaliação psicológica apresentam os exames previstos."},
+    {"phase": "Procedimento", "name": "Heteroidentificação", "criterion": "Deferido / Indeferido", "note": "Candidatos autodeclarados negros aptos na avaliação psicológica."},
+    {"phase": "5ª etapa", "name": "Investigação social", "criterion": "Eliminatória", "note": "Todos os aptos na avaliação clínica entregam documentos e certidões."},
+    {"phase": "6ª etapa", "name": "Curso de formação", "criterion": "Eliminatória", "note": "70 primeiros classificados na avaliação clínica, desde que aprovados na investigação social."},
+]
+
+UPDATED_SCHEDULE = [
+    {"date": "02/06 a 05/06/2026", "event": "Solicitação de isenção", "type": "Prazo curto"},
+    {"date": "02/06 a 02/07/2026", "event": "Inscrições, PcD, negros, feminino, condição especial e envio de laudos", "type": "Inscrição"},
+    {"date": "12/06/2026", "event": "Resultado preliminar das solicitações de isenção", "type": "Resultado"},
+    {"date": "15/06 a 17/06/2026", "event": "Recurso contra o resultado das solicitações de isenção", "type": "Recurso"},
+    {"date": "22/06/2026", "event": "Resultado pós-recurso das solicitações de isenção", "type": "Resultado"},
+    {"date": "03/07/2026", "event": "Emissão de 2ª via de boleto até 17h e último dia de pagamento", "type": "Pagamento"},
+    {"date": "27/07/2026", "event": "CDI e publicação do local de prova", "type": "Prova"},
+    {"date": "02/08/2026", "event": "Realização da prova objetiva e publicação do gabarito preliminar", "type": "Prova"},
+    {"date": "03/08 a 05/08/2026", "event": "Recursos contra questões da prova objetiva", "type": "Recurso"},
+    {"date": "21/08/2026", "event": "Resultado pós-recurso contra questões da prova objetiva", "type": "Resultado"},
+    {"date": "31/08/2026", "event": "Gabarito pós-recurso retificado e totalização preliminar da prova objetiva", "type": "Resultado"},
+    {"date": "10/09/2026", "event": "Resultado pós-recurso da totalização da prova objetiva", "type": "Resultado"},
+    {"date": "06/11/2026", "event": "Convocação para prova de capacidade física", "type": "TAF"},
+    {"date": "08/11 e/ou 09/11/2026", "event": "Prova de capacidade física", "type": "TAF"},
+    {"date": "05/12 e/ou 06/12/2026", "event": "Avaliação psicológica", "type": "Avaliação"},
+    {"date": "16/01 e/ou 17/01/2027", "event": "Avaliação clínica", "type": "Avaliação"},
+    {"date": "10/02 a 12/02/2027", "event": "Envio de foto/vídeo para heteroidentificação", "type": "Procedimento"},
+    {"date": "03/03 a 05/03/2027", "event": "Envio da documentação para sindicância social", "type": "Investigação"},
+    {"date": "15/05 a 23/11/2027", "event": "Curso de formação", "type": "Formação"},
+    {"date": "10/12/2027", "event": "Resultado final", "type": "Resultado final"},
+    {"date": "Após 10/12/2027", "event": "Homologação final", "type": "Homologação"},
+]
