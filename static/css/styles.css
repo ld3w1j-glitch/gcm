@@ -976,3 +976,95 @@ textarea {
         width: 100%;
     }
 }
+
+/* Melhorias v13: responsividade, admin e tabelas */
+.table-wrap { overflow-x: auto; border-radius: 18px; border: 1px solid var(--line); }
+.admin-table { width: 100%; border-collapse: collapse; min-width: 760px; }
+.admin-table th, .admin-table td { padding: 0.9rem 1rem; text-align: left; border-bottom: 1px solid var(--line); color: var(--muted); }
+.admin-table th { color: var(--gold-2); background: rgba(255,255,255,0.04); font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.admin-table td strong { color: var(--text); }
+.admin-table tr:hover td { background: rgba(255,255,255,0.025); }
+.cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 920px) {
+    .main-nav { gap: .65rem; font-size: .9rem; }
+    .progress-card { grid-template-columns: 1fr; }
+    .hero, .subject-layout, .dashboard-grid, .cards.three { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+    .nav-wrap { align-items: flex-start; }
+    .brand strong { font-size: .92rem; }
+    .main-nav { width: 100%; }
+    .main-nav a, .btn-nav { padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 999px; }
+    .poster-title { font-size: clamp(2.7rem, 18vw, 4.5rem); }
+    .card { padding: 1.1rem; }
+}
+
+/* === GCM Materiais V14 === */
+.mission-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 18px;
+}
+.mission-card {
+    display: grid;
+    grid-template-columns: 48px 1fr;
+    gap: 16px;
+    position: relative;
+    overflow: hidden;
+}
+.mission-number {
+    width: 42px;
+    height: 42px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    border: 1px solid rgba(245, 197, 66, .45);
+    background: rgba(245, 197, 66, .12);
+}
+.mission-actions,
+.tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+}
+.law-card h3 {
+    margin-top: 18px;
+}
+.flashcard {
+    min-height: 230px;
+    cursor: pointer;
+}
+.flashcard-answer {
+    margin-top: 18px;
+    padding: 16px;
+    border-radius: 18px;
+    background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.08);
+}
+.simple-table {
+    width: 100%;
+    border-collapse: collapse;
+    overflow: hidden;
+    border-radius: 16px;
+}
+.simple-table th,
+.simple-table td {
+    padding: 14px;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+    text-align: left;
+}
+.simple-table th {
+    background: rgba(245, 197, 66, .10);
+}
+.special-action {
+    border-color: rgba(245, 197, 66, .45);
+    box-shadow: 0 20px 70px rgba(245, 197, 66, .08);
+}
+@media (max-width: 760px) {
+    .mission-card { grid-template-columns: 1fr; }
+    .simple-table { font-size: .86rem; }
+    .simple-table th, .simple-table td { padding: 10px; }
+}

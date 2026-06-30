@@ -26,12 +26,18 @@
                     {% if current_user.is_authenticated %}
                         <a href="{{ url_for('dashboard') }}">Dashboard</a>
                         <a href="{{ url_for('continue_study') }}">Continuar</a>
+                        <a href="{{ url_for('materials') }}">Materiais</a>
+                        <a href="{{ url_for('mission_path') }}">Trilha</a>
                         <a href="{{ url_for('plan') }}">Plano</a>
                         <a href="{{ url_for('retification') }}">Retificação</a>
-                        <a href="{{ url_for('quiz') }}">Simulado</a>
+                        <a href="{{ url_for('deep_simulado') }}">Simulado IBGP</a>
+                        <a href="{{ url_for('quiz') }}">Questões</a>
                         <a href="{{ url_for('review_errors') }}">Erros</a>
+                        <a href="{{ url_for('flashcards') }}">Flashcards</a>
+                        <a href="{{ url_for('taf') }}">TAF</a>
                         <a href="{{ url_for('ai_tutor') }}">Tutor IA</a>
-                        <a href="{{ url_for('ai_config') }}">API Gemini</a>
+                        <a href="{{ url_for('ai_config') }}">IA</a>
+                        {% if current_user.username|lower == 'admin' %}<a href="{{ url_for('admin_panel') }}">Admin</a>{% endif %}
                         <a href="{{ url_for('guide') }}">Guia</a>
                         <form method="post" action="{{ url_for('logout') }}" class="inline-form">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

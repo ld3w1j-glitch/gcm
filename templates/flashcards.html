@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Flashcards | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="section-head"><div><span class="eyebrow">Revisão ativa</span><h1>Flashcards</h1><p>Cartões de pergunta e resposta para revisar lei seca, história local e pontos de prova.</p></div></section>
+<form class="card quiz-filter" method="get">
+    <label>Baralho
+        <select name="deck" onchange="this.form.submit()">
+            <option value="all" {% if current_deck == 'all' %}selected{% endif %}>Todos</option>
+            {% for deck in decks %}<option value="{{ deck.slug }}" {% if current_deck == deck.slug %}selected{% endif %}>{{ deck.title }}</option>{% endfor %}
+        </select>
+    </label>
+</form>
+<section class="cards two flashcard-grid">
+{% for card in cards %}
+<article class="card flashcard" tabindex="0">
+    <span class="eyebrow">{{ card.deck }}</span>
+    <h2>{{ card.q }}</h2>
+    <div class="flashcard-answer"><strong>Resposta</strong><p>{{ card.a }}</p></div>
+</article>
+{% endfor %}
+</section>
+{% endblock %}

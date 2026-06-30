@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Simulado IBGP | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="section-head"><div><span class="eyebrow">Modo prova</span><h1>Simulado direcionado</h1><p>Use este painel como preparação para simular pressão, tempo e revisão por matéria.</p></div><a class="btn btn-gold" href="{{ url_for('quiz', quantity='all') }}">Iniciar simulado geral</a></section>
+<section class="cards three">
+{% for block in simulado_blocks %}
+<article class="card quick-action-card"><span class="eyebrow">{{ block.focus }}</span><h2>{{ block.title }}</h2><p>{{ block.text }}</p><a class="btn btn-outline btn-full" href="{{ url_for('quiz', subject=block.subject, quantity=block.quantity) }}">Começar</a></article>
+{% endfor %}
+</section>
+<section class="card"><div class="section-head inside"><div><span class="eyebrow">Regra de ouro</span><h2>Correção inteligente</h2></div></div><p>Após o simulado, revise primeiro as erradas, depois as questões que você acertou chutando. O sistema já salva os erros no banco de revisão.</p></section>
+{% endblock %}

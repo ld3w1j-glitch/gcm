@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Trilha por Missões | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="section-head"><div><span class="eyebrow">Duolingo de concurso</span><h1>Trilha por missões</h1><p>Uma ordem prática para sair do zero, revisar leis e chegar no simulado com mais segurança.</p></div></section>
+<section class="mission-grid">
+{% for mission in missions %}
+<article class="card mission-card">
+    <span class="mission-number">{{ loop.index }}</span>
+    <div>
+        <span class="eyebrow">{{ mission.level }}</span>
+        <h2>{{ mission.title }}</h2>
+        <p>{{ mission.goal }}</p>
+        <ul class="clean-list">{% for item in mission.tasks %}<li>{{ item }}</li>{% endfor %}</ul>
+        <div class="mission-actions">
+            <a class="btn btn-outline" href="{{ url_for('quiz', subject=mission.subject, quantity='10') }}">Treinar questões</a>
+            <a class="btn btn-gold" href="{{ url_for('flashcards', deck=mission.deck) }}">Flashcards</a>
+        </div>
+    </div>
+</article>
+{% endfor %}
+</section>
+{% endblock %}

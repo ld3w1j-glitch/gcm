@@ -4,8 +4,8 @@
 <section class="section-head">
     <div>
         <span class="eyebrow">Configuração</span>
-        <h1>API do Gemini</h1>
-        <p>Configure a chave do Gemini para usar o tutor IA dentro do site. A chave pode ficar apenas no navegador ou ser definida no servidor.</p>
+        <h1>Configuração da IA</h1>
+        <p>Configure Gemini, OpenAI ou Ollama Local para usar o tutor IA dentro do site.</p>
     </div>
 </section>
 
@@ -47,7 +47,7 @@
 
             <label>
                 <span>Chave da API</span>
-                <input type="password" id="agentApiKey" placeholder="Cole sua GEMINI_API_KEY aqui">
+                <input type="password" id="agentApiKey" placeholder="Cole sua chave Gemini/OpenAI ou deixe vazio para Ollama">
             </label>
             <label class="inline-check">
                 <input type="checkbox" id="rememberAgentConfig" checked>
@@ -64,7 +64,7 @@
         <article class="card sticky-card">
             <span class="eyebrow">Railway</span>
             <h2>Configurar no servidor</h2>
-            <p>Em produção, adicione a variável <strong>GEMINI_API_KEY</strong> no Railway. Assim o tutor funciona sem precisar colar a chave em cada conversa.</p>
+            <p>Em produção, configure <strong>GEMINI_API_KEY</strong> ou <strong>OPENAI_API_KEY</strong>. Para Ollama, configure <strong>OLLAMA_BASE_URL</strong> se não usar localhost.</p>
         </article>
         <article class="card sticky-card">
             <span class="eyebrow">Segurança</span>
@@ -74,7 +74,7 @@
         <article class="card sticky-card">
             <span class="eyebrow">Modelos</span>
             <h2>Disponíveis</h2>
-            <p>O padrão foi configurado como <strong>gemini-2.5-flash</strong>, com opções para modelos Flash-Lite e Pro.</p>
+            <p>Há opções para Gemini, OpenAI e modelos locais leves via Ollama como llama3.2:3b, gemma3:4b e phi3:mini.</p>
         </article>
     </aside>
 </section>

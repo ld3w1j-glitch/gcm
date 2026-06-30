@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Central de Materiais | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="section-head">
+    <div>
+        <span class="eyebrow">Material de estudo</span>
+        <h1>Central GCM Pouso Alegre</h1>
+        <p>Biblioteca prática com leis, flashcards, trilha por missão, treino físico e simulados direcionados.</p>
+    </div>
+    <a class="btn btn-gold" href="{{ url_for('mission_path') }}">Abrir trilha por missão</a>
+</section>
+<section class="cards four quick-actions-grid">
+    {% for card in material_cards %}
+    <article class="card quick-action-card">
+        <span class="eyebrow">{{ card.tag }}</span>
+        <h2>{{ card.title }}</h2>
+        <p>{{ card.text }}</p>
+        <a class="btn btn-outline btn-full" href="{{ card.url }}">Acessar</a>
+    </article>
+    {% endfor %}
+</section>
+<section class="card">
+    <div class="section-head inside"><div><span class="eyebrow">Como estudar</span><h2>Sequência recomendada</h2></div></div>
+    <div class="timeline">
+        {% for step in study_sequence %}
+        <div class="timeline-item"><div class="timeline-dot"></div><div><strong>{{ step.title }}</strong><p>{{ step.text }}</p></div></div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

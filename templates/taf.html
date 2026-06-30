@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}TAF | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="section-head"><div><span class="eyebrow">Preparação física</span><h1>Plano de TAF</h1><p>Área para organizar corrida, força, mobilidade e evolução semanal. Ajuste conforme exigências oficiais do edital e orientação profissional.</p></div></section>
+<section class="cards three">
+{% for item in taf_plan %}
+<article class="card">
+    <span class="eyebrow">{{ item.frequency }}</span>
+    <h2>{{ item.title }}</h2>
+    <p>{{ item.goal }}</p>
+    <ul class="clean-list">{% for step in item.steps %}<li>{{ step }}</li>{% endfor %}</ul>
+</article>
+{% endfor %}
+</section>
+<section class="card"><div class="section-head inside"><div><span class="eyebrow">Registro manual</span><h2>Modelo de controle semanal</h2></div></div>
+<table class="simple-table"><thead><tr><th>Dia</th><th>Treino</th><th>Meta</th><th>Resultado</th></tr></thead><tbody>{% for day in ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado'] %}<tr><td>{{ day }}</td><td>________________</td><td>________________</td><td>________________</td></tr>{% endfor %}</tbody></table>
+</section>
+{% endblock %}

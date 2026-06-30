@@ -73,21 +73,25 @@ app.config["PREFERRED_URL_SCHEME"] = "https" if app.config["SESSION_COOKIE_SECUR
 app.config["QUIZ_DEFAULT_LIMIT"] = int(os.environ.get("QUIZ_DEFAULT_LIMIT", "15"))
 app.config["QUIZ_MAX_HISTORY"] = int(os.environ.get("QUIZ_MAX_HISTORY", "25"))
 
-AI_PROVIDERS = {"gemini": "Gemini", "openai": "OpenAI"}
+AI_PROVIDERS = {"gemini": "Gemini", "openai": "OpenAI", "ollama": "Ollama Local"}
 DEFAULT_AI_PROVIDER = os.environ.get("AI_PROVIDER", "gemini").strip().lower()
 if DEFAULT_AI_PROVIDER not in AI_PROVIDERS:
     DEFAULT_AI_PROVIDER = "gemini"
 
 GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"]
 OPENAI_AGENT_MODELS = ["gpt-5.4-mini", "gpt-5.4", "gpt-5.4-nano", "gpt-4.1"]
-SUPPORTED_AGENT_MODELS = GEMINI_MODELS + OPENAI_AGENT_MODELS
+OLLAMA_MODELS = ["llama3.2:3b", "gemma3:4b", "qwen2.5:3b", "phi3:mini", "deepseek-r1:1.5b"]
+SUPPORTED_AGENT_MODELS = GEMINI_MODELS + OPENAI_AGENT_MODELS + OLLAMA_MODELS
 DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
 if DEFAULT_GEMINI_MODEL not in GEMINI_MODELS:
     DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 DEFAULT_OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-5.4-mini").strip() or "gpt-5.4-mini"
 if DEFAULT_OPENAI_MODEL not in OPENAI_AGENT_MODELS:
     DEFAULT_OPENAI_MODEL = "gpt-5.4-mini"
-DEFAULT_AGENT_MODEL = DEFAULT_GEMINI_MODEL if DEFAULT_AI_PROVIDER == "gemini" else DEFAULT_OPENAI_MODEL
+DEFAULT_OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llama3.2:3b").strip() or "llama3.2:3b"
+if DEFAULT_OLLAMA_MODEL not in OLLAMA_MODELS:
+    DEFAULT_OLLAMA_MODEL = "llama3.2:3b"
+DEFAULT_AGENT_MODEL = DEFAULT_GEMINI_MODEL if DEFAULT_AI_PROVIDER == "gemini" else (DEFAULT_OLLAMA_MODEL if DEFAULT_AI_PROVIDER == "ollama" else DEFAULT_OPENAI_MODEL)
 LEGACY_AGENT_MODEL_MAP = {"gpt-5.4-thinking": DEFAULT_OPENAI_MODEL}
 AGENT_HISTORY_LIMIT = 16
 _ALLOWED_OPERATORS = {
@@ -237,8 +241,15 @@ def normalize_agent_model(model: str, provider: str | None = None) -> str:
     provider = normalize_ai_provider(provider)
     model = (model or "").strip()
     model = LEGACY_AGENT_MODEL_MAP.get(model, model)
-    allowed_models = GEMINI_MODELS if provider == "gemini" else OPENAI_AGENT_MODELS
-    default_model = DEFAULT_GEMINI_MODEL if provider == "gemini" else DEFAULT_OPENAI_MODEL
+    if provider == "gemini":
+        allowed_models = GEMINI_MODELS
+        default_model = DEFAULT_GEMINI_MODEL
+    elif provider == "ollama":
+        allowed_models = OLLAMA_MODELS
+        default_model = DEFAULT_OLLAMA_MODEL
+    else:
+        allowed_models = OPENAI_AGENT_MODELS
+        default_model = DEFAULT_OPENAI_MODEL
     if model not in allowed_models:
         return default_model
     return model
@@ -373,6 +384,47 @@ def call_gemini_tutor(api_key: str, model: str, user_text: str, subject_slug: st
     parts = candidates[0].get("content", {}).get("parts", [])
     text = "\n".join(str(part.get("text", "")) for part in parts if isinstance(part, dict) and part.get("text"))
     return text.strip() or "O Gemini respondeu, mas não retornou texto."
+
+
+def call_ollama_tutor(model: str, user_text: str, subject_slug: str, messages: list[dict[str, Any]]) -> str:
+    """Chama um Ollama rodando localmente. Padrão: http://localhost:11434."""
+    prompt_parts = [build_tutor_instruction(subject_slug), ""]
+    for message in messages[-8:]:
+        role = "Aluno" if message.get("role") == "user" else "Tutor"
+        text = _message_text(message).strip()
+        if text:
+            prompt_parts.append(f"{role}: {text}")
+    prompt_parts.append(f"Aluno: {user_text}")
+    prompt_parts.append("Tutor:")
+    payload = {
+        "model": model,
+        "prompt": "\n".join(prompt_parts),
+        "stream": False,
+        "options": {"temperature": 0.35, "top_p": 0.9},
+    }
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    endpoint = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/") + "/api/generate"
+    request_obj = urllib.request.Request(endpoint, data=body, method="POST", headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request_obj, timeout=90) as response:
+            response_data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.URLError as exc:
+        raise RuntimeError("Não consegui conectar ao Ollama. Abra o Ollama no PC e confirme se o modelo foi baixado.") from exc
+    return str(response_data.get("response") or "O Ollama respondeu, mas não retornou texto.").strip()
+
+def is_admin_user(user: User) -> bool:
+    admin_email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+    admin_username = os.environ.get("ADMIN_USERNAME", "admin").strip().lower()
+    return bool(user.is_authenticated and (user.email.lower() == admin_email or user.username.lower() == admin_username))
+
+def admin_required(view_func):
+    def wrapper(*args, **kwargs):
+        if not is_admin_user(current_user):
+            flash("Acesso restrito ao administrador. Use usuário admin ou configure ADMIN_EMAIL.", "danger")
+            return redirect(url_for("dashboard"))
+        return view_func(*args, **kwargs)
+    wrapper.__name__ = view_func.__name__
+    return wrapper
 
 
 @login_manager.user_loader
@@ -605,6 +657,73 @@ def get_quiz_questions_from_request() -> tuple[list[dict[str, Any]], str, str, s
     return questions, subject_slug, source, quantity_value
 
 
+MATERIAL_CARDS = [
+    {"tag": "Trilha", "title": "Missões de estudo", "text": "Ordem guiada para estudar legislação, português, lógica, informática e história local sem se perder.", "endpoint": "mission_path"},
+    {"tag": "Lei seca", "title": "Biblioteca de leis", "text": "Leis comentadas em linguagem simples, com pontos para grifar e como costumam cair em prova.", "endpoint": "law_library"},
+    {"tag": "Memorização", "title": "Flashcards", "text": "Cartões rápidos para revisar artigos, conceitos, datas e palavras-chave antes dos simulados.", "endpoint": "flashcards"},
+    {"tag": "Prova", "title": "Simulado IBGP", "text": "Atalhos de treino por bloco e simulado geral com banco de erros automático.", "endpoint": "deep_simulado"},
+    {"tag": "Físico", "title": "Preparação TAF", "text": "Plano base para corrida, força e mobilidade, com controle semanal manual.", "endpoint": "taf"},
+    {"tag": "IA", "title": "Tutor especialista", "text": "Use o Tutor IA para pedir resumos, questões, explicação de artigos e revisão de erros.", "endpoint": "ai_tutor"},
+]
+
+STUDY_SEQUENCE = [
+    {"title": "1. Ler a base", "text": "Abra uma matéria, leia a teoria curta e marque apenas o que realmente entendeu."},
+    {"title": "2. Fixar por flashcards", "text": "Revise perguntas rápidas da mesma matéria no mesmo dia e novamente depois de 48 horas."},
+    {"title": "3. Resolver questões", "text": "Faça blocos de 10 a 20 questões. Todo erro vira material obrigatório de revisão."},
+    {"title": "4. Simular pressão", "text": "Quando fechar a base, use simulado geral cronometrado e corrija por disciplina."},
+    {"title": "5. Manter o TAF", "text": "Não deixe preparo físico para o final; registre corrida, força e descanso toda semana."},
+]
+
+MISSIONS = [
+    {"level": "Base", "title": "Português de prova", "goal": "Dominar interpretação, pontuação, concordância e leitura de comando.", "subject": "portugues", "deck": "portugues", "tasks": ["Ler interpretação de texto", "Treinar palavras restritivas", "Fazer 10 questões"]},
+    {"level": "Base", "title": "Raciocínio rápido", "goal": "Ganhar segurança em lógica, porcentagem, proporção e sequências.", "subject": "logica", "deck": "logica", "tasks": ["Revisar operações", "Resolver sequências", "Cronometrar questões fáceis"]},
+    {"level": "Base", "title": "Informática essencial", "goal": "Fixar Windows, internet, segurança e pacote de escritório.", "subject": "informatica", "deck": "informatica", "tasks": ["Revisar atalhos", "Comparar navegador/e-mail", "Treinar segurança digital"]},
+    {"level": "Local", "title": "Pouso Alegre", "goal": "Memorizar história local, geografia urbana e características do município.", "subject": "historia-geografia", "deck": "pouso-alegre", "tasks": ["Montar linha do tempo", "Revisar pontos geográficos", "Criar resumo de bairros e vias"]},
+    {"level": "Lei", "title": "Constituição e segurança pública", "goal": "Entender direitos fundamentais, administração pública e art. 144.", "subject": "especificos", "deck": "legislacao", "tasks": ["Grifar princípios", "Explicar art. 144", "Treinar situações práticas"]},
+    {"level": "Lei", "title": "Estatuto das Guardas", "goal": "Fixar competências, princípios mínimos e atuação preventiva da GCM.", "subject": "especificos", "deck": "legislacao", "tasks": ["Ler Lei 13.022", "Memorizar competências", "Resolver questões de caso"]},
+    {"level": "Revisão", "title": "Banco de erros", "goal": "Eliminar padrões de erro antes de avançar para simulado completo.", "subject": "", "deck": "all", "tasks": ["Separar erro por motivo", "Refazer questões", "Pedir explicação ao Tutor IA"]},
+]
+
+LAW_LIBRARY = [
+    {"kind": "Constituição", "title": "CF/88: direitos, administração e segurança pública", "why": "É a base de legalidade da atuação pública e da segurança municipal.", "tags": ["art. 5º", "art. 37", "art. 144"], "points": ["Legalidade e devido processo", "Princípios da Administração Pública", "Segurança pública e papel municipal"], "exam_tip": "A banca costuma trocar palavras como poderá/deverá, competência/finalidade e direito/dever."},
+    {"kind": "Lei Federal", "title": "Lei 13.022/2014: Estatuto Geral das Guardas Municipais", "why": "É o coração da preparação específica para Guarda Municipal.", "tags": ["competências", "princípios", "controle"], "points": ["Proteção de bens, serviços e instalações", "Atuação preventiva", "Respeito aos direitos humanos", "Integração com órgãos de segurança"], "exam_tip": "Treine questões que descrevem uma ocorrência e perguntam se a conduta cabe à GCM."},
+    {"kind": "Direitos Humanos", "title": "Dignidade, uso proporcional da força e proteção de vulneráveis", "why": "Define limites de abordagem e atendimento ao cidadão.", "tags": ["dignidade", "proporcionalidade", "vulneráveis"], "points": ["Necessidade", "Proporcionalidade", "Não discriminação", "Proteção integral"], "exam_tip": "Questões costumam cobrar excesso, omissão e dever de proteção."},
+    {"kind": "Trânsito", "title": "Código de Trânsito Brasileiro aplicado", "why": "A GCM pode atuar em apoio e fiscalização conforme convênios e normas locais.", "tags": ["CTB", "fiscalização", "circulação"], "points": ["Normas gerais de circulação", "Infrações comuns", "Competência e sinalização"], "exam_tip": "Cuidado com perguntas que misturam competência municipal com competência estadual/federal."},
+    {"kind": "Municipal", "title": "Lei Orgânica e normas locais", "why": "A prova pode valorizar organização municipal, serviços públicos e realidade de Pouso Alegre.", "tags": ["município", "administração", "serviços"], "points": ["Competências municipais", "Estrutura administrativa", "Serviços e patrimônio público"], "exam_tip": "Monte resumos por tema, não apenas por artigo."},
+    {"kind": "Local", "title": "História e geografia de Pouso Alegre", "why": "É o diferencial local e ajuda na interpretação de contexto urbano.", "tags": ["história", "geografia", "cidade"], "points": ["Formação histórica", "Localização e vias", "Economia e desenvolvimento urbano"], "exam_tip": "Crie linha do tempo e relacione fatos locais com mapas e bairros."},
+]
+
+FLASHCARD_DECKS = [
+    {"slug": "portugues", "title": "Português"}, {"slug": "logica", "title": "Raciocínio"},
+    {"slug": "informatica", "title": "Informática"}, {"slug": "pouso-alegre", "title": "Pouso Alegre"},
+    {"slug": "legislacao", "title": "Legislação GCM"},
+]
+FLASHCARDS = [
+    {"deck_slug": "portugues", "deck": "Português", "q": "O que fazer antes de olhar alternativas?", "a": "Ler o texto e identificar tema, tese, comando e palavras de restrição."},
+    {"deck_slug": "portugues", "deck": "Português", "q": "Palavras como 'sempre' e 'nunca' exigem qual cuidado?", "a": "Elas tornam a alternativa absoluta; muitas vezes são usadas para criar pegadinhas."},
+    {"deck_slug": "logica", "deck": "Raciocínio", "q": "Como atacar porcentagem em concurso?", "a": "Transforme porcentagem em fração ou decimal e identifique a base do cálculo."},
+    {"deck_slug": "informatica", "deck": "Informática", "q": "Qual diferença básica entre navegador e buscador?", "a": "Navegador acessa sites; buscador localiza páginas na internet."},
+    {"deck_slug": "pouso-alegre", "deck": "Pouso Alegre", "q": "Como estudar história local sem decorar tudo?", "a": "Organize em linha do tempo: origem, crescimento urbano, economia, vias e instituições."},
+    {"deck_slug": "legislacao", "deck": "Legislação", "q": "Quais princípios devem guiar a atuação da GCM?", "a": "Legalidade, proteção dos direitos humanos, prevenção, proporcionalidade e interesse público."},
+    {"deck_slug": "legislacao", "deck": "Legislação", "q": "O que diz a ideia central da Lei 13.022/2014?", "a": "Regula normas gerais das Guardas Municipais e sua atuação preventiva na proteção municipal."},
+    {"deck_slug": "legislacao", "deck": "Legislação", "q": "Por que o art. 37 da Constituição é importante?", "a": "Traz os princípios da Administração Pública: legalidade, impessoalidade, moralidade, publicidade e eficiência."},
+]
+
+TAF_PLAN = [
+    {"frequency": "3x por semana", "title": "Corrida progressiva", "goal": "Melhorar resistência sem exagerar no início.", "steps": ["Aquecimento leve", "Alternar corrida e caminhada", "Registrar distância e tempo", "Aumentar volume aos poucos"]},
+    {"frequency": "2x por semana", "title": "Força geral", "goal": "Preparar membros superiores, core e pernas.", "steps": ["Flexões adaptadas", "Agachamentos", "Prancha", "Abdominais controlados"]},
+    {"frequency": "Diário leve", "title": "Mobilidade e recuperação", "goal": "Evitar dor e manter constância.", "steps": ["Alongamento leve", "Sono regular", "Hidratação", "Descanso ativo"]},
+]
+
+SIMULADO_BLOCKS = [
+    {"focus": "Base", "title": "Português", "text": "Treino rápido para leitura e gramática.", "subject": "portugues", "quantity": "15"},
+    {"focus": "Exatas", "title": "Raciocínio", "text": "Questões cronometradas para ganhar velocidade.", "subject": "logica", "quantity": "15"},
+    {"focus": "Local", "title": "História e geografia", "text": "Bloco para memorizar Pouso Alegre.", "subject": "historia-geografia", "quantity": "15"},
+    {"focus": "Lei", "title": "Conhecimentos específicos", "text": "Treino forte de legislação e atuação da GCM.", "subject": "especificos", "quantity": "20"},
+    {"focus": "Correção", "title": "Banco de erros", "text": "Refaça apenas o que você errou.", "subject": "", "quantity": "all"},
+]
+
+
 @app.context_processor
 def inject_globals() -> dict[str, Any]:
     progress = global_progress(current_user) if current_user.is_authenticated else {"done": 0, "total": 0, "percent": 0}
@@ -617,6 +736,7 @@ def inject_globals() -> dict[str, Any]:
         "agent_models": SUPPORTED_AGENT_MODELS,
         "gemini_models": GEMINI_MODELS,
         "openai_agent_models": OPENAI_AGENT_MODELS,
+        "ollama_models": OLLAMA_MODELS,
         "ai_providers": AI_PROVIDERS,
         "default_ai_provider": DEFAULT_AI_PROVIDER,
         "default_agent_model": DEFAULT_AGENT_MODEL,
@@ -832,6 +952,45 @@ def toggle_lesson(slug: str, lesson_id: str):
     return redirect(url_for("subject_detail", slug=slug, _anchor=lesson_id))
 
 
+@app.route("/materiais")
+@login_required
+def materials():
+    cards = [{**card, "url": url_for(card["endpoint"])} for card in MATERIAL_CARDS]
+    return render_template("materials.html", material_cards=cards, study_sequence=STUDY_SEQUENCE)
+
+
+@app.route("/trilha-gcm")
+@login_required
+def mission_path():
+    return render_template("mission_path.html", missions=MISSIONS)
+
+
+@app.route("/biblioteca-leis")
+@login_required
+def law_library():
+    return render_template("law_library.html", laws=LAW_LIBRARY)
+
+
+@app.route("/flashcards")
+@login_required
+def flashcards():
+    deck = request.args.get("deck", "all").strip() or "all"
+    cards = FLASHCARDS if deck == "all" else [card for card in FLASHCARDS if card["deck_slug"] == deck]
+    return render_template("flashcards.html", decks=FLASHCARD_DECKS, cards=cards, current_deck=deck)
+
+
+@app.route("/taf")
+@login_required
+def taf():
+    return render_template("taf.html", taf_plan=TAF_PLAN)
+
+
+@app.route("/simulado-ibgp")
+@login_required
+def deep_simulado():
+    return render_template("deep_simulado.html", simulado_blocks=SIMULADO_BLOCKS)
+
+
 @app.route("/plan")
 @login_required
 def plan():
@@ -972,15 +1131,15 @@ def ai_tutor():
 
         current_provider = normalize_ai_provider(request.form.get("provider", DEFAULT_AI_PROVIDER))
         current_model = normalize_agent_model(request.form.get("model", DEFAULT_AGENT_MODEL), current_provider)
-        env_key_name = "GEMINI_API_KEY" if current_provider == "gemini" else "OPENAI_API_KEY"
-        api_key = request.form.get("api_key", "").strip() or os.environ.get(env_key_name, "").strip()
+        env_key_name = "GEMINI_API_KEY" if current_provider == "gemini" else ("" if current_provider == "ollama" else "OPENAI_API_KEY")
+        api_key = request.form.get("api_key", "").strip() or (os.environ.get(env_key_name, "").strip() if env_key_name else "")
         user_text = request.form.get("message", "").strip()
 
         if current_provider == "openai" and not AGENTS_AVAILABLE:
             flash("O pacote openai-agents não está instalado no ambiente do site. Instale as dependências e tente de novo.", "danger")
             return redirect(url_for("ai_tutor", subject=subject_slug or None, provider=current_provider, model=current_model))
 
-        if not api_key:
+        if current_provider != "ollama" and not api_key:
             flash(f"Cole sua chave da API ou configure {env_key_name} no servidor.", "danger")
             return redirect(url_for("ai_tutor", subject=subject_slug or None, provider=current_provider, model=current_model))
 
@@ -991,6 +1150,9 @@ def ai_tutor():
         try:
             if current_provider == "gemini":
                 reply_text = call_gemini_tutor(api_key, current_model, user_text, subject_slug, messages)
+                history = trim_agent_history(messages + [{"role": "user", "content": user_text}, {"role": "assistant", "content": reply_text}])
+            elif current_provider == "ollama":
+                reply_text = call_ollama_tutor(current_model, user_text, subject_slug, messages)
                 history = trim_agent_history(messages + [{"role": "user", "content": user_text}, {"role": "assistant", "content": reply_text}])
             else:
                 os.environ["OPENAI_API_KEY"] = api_key
@@ -1029,6 +1191,36 @@ def ai_tutor():
         current_model=current_model,
         subject_options=SUBJECTS,
         subject_prompts=subject_prompts,
+    )
+
+
+@app.route("/admin")
+@login_required
+@admin_required
+def admin_panel():
+    users = User.query.order_by(User.created_at.desc()).all()
+    total_lessons = sum(len(subject["lessons"]) for subject in SUBJECTS)
+    rows = []
+    for user in users:
+        completed_count = len(user.get_completed_lessons())
+        history = user.get_quiz_history()
+        avg = int(sum(item.get("percent", 0) for item in history) / len(history)) if history else 0
+        rows.append({
+            "username": user.username,
+            "email": user.email,
+            "progress": int((completed_count / total_lessons) * 100) if total_lessons else 0,
+            "errors": len(user.get_error_bank()),
+            "attempts": len(history),
+            "average": avg,
+            "created_at": user.created_at.strftime("%d/%m/%Y") if user.created_at else "-",
+        })
+    return render_template(
+        "admin.html",
+        rows=rows,
+        total_users=len(rows),
+        total_subjects=len(SUBJECTS),
+        total_lessons=total_lessons,
+        total_questions=len(QUESTION_BANK),
     )
 
 

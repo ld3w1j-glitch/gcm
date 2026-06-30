@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Admin | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="section-head">
+    <div>
+        <span class="eyebrow">Administração</span>
+        <h1>Painel do sistema</h1>
+        <p>Visão rápida dos usuários, progresso, simulados e estrutura da plataforma.</p>
+    </div>
+</section>
+
+<section class="cards four dashboard-top-grid">
+    <article class="card stat-card"><small>Usuários</small><strong>{{ total_users }}</strong><p>Contas cadastradas.</p></article>
+    <article class="card stat-card"><small>Matérias</small><strong>{{ total_subjects }}</strong><p>Disciplinas no edital.</p></article>
+    <article class="card stat-card"><small>Aulas</small><strong>{{ total_lessons }}</strong><p>Conteúdos teóricos.</p></article>
+    <article class="card stat-card"><small>Questões</small><strong>{{ total_questions }}</strong><p>Banco principal.</p></article>
+</section>
+
+<section class="card">
+    <div class="section-head inside">
+        <div>
+            <span class="eyebrow">Acompanhamento</span>
+            <h2>Usuários cadastrados</h2>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>Usuário</th>
+                    <th>E-mail</th>
+                    <th>Progresso</th>
+                    <th>Erros</th>
+                    <th>Simulados</th>
+                    <th>Média</th>
+                    <th>Criado em</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    <tr>
+                        <td><strong>{{ row.username }}</strong></td>
+                        <td>{{ row.email }}</td>
+                        <td>{{ row.progress }}%</td>
+                        <td>{{ row.errors }}</td>
+                        <td>{{ row.attempts }}</td>
+                        <td>{{ row.average }}%</td>
+                        <td>{{ row.created_at }}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="7">Nenhum usuário encontrado.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="cards three">
+    <article class="card mini-panel"><strong>Como virar admin</strong><p>Crie um usuário chamado <strong>admin</strong> ou configure a variável <strong>ADMIN_EMAIL</strong> com seu e-mail no servidor.</p></article>
+    <article class="card mini-panel"><strong>Conteúdo</strong><p>As matérias e questões continuam centralizadas em <strong>data.py</strong>, facilitando edição manual.</p></article>
+    <article class="card mini-panel"><strong>Próxima evolução</strong><p>O próximo passo seria criar CRUD completo para cadastrar aulas e questões pela tela.</p></article>
+</section>
+{% endblock %}

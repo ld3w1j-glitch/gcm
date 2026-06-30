@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Biblioteca de Leis | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="section-head"><div><span class="eyebrow">Lei seca comentada</span><h1>Biblioteca de Leis GCM</h1><p>Leis e temas que merecem revisão constante para Guarda Municipal.</p></div></section>
+<section class="cards two">
+{% for law in laws %}
+<article class="card law-card">
+    <span class="eyebrow">{{ law.kind }}</span>
+    <h2>{{ law.title }}</h2>
+    <p>{{ law.why }}</p>
+    <div class="tag-row">{% for tag in law.tags %}<span class="mini-tag">{{ tag }}</span>{% endfor %}</div>
+    <h3>Pontos para grifar</h3>
+    <ul class="clean-list">{% for p in law.points %}<li>{{ p }}</li>{% endfor %}</ul>
+    <div class="mini-panel"><strong>Como cai na prova</strong><p>{{ law.exam_tip }}</p></div>
+</article>
+{% endfor %}
+</section>
+{% endblock %}
