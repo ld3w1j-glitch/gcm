@@ -3,16 +3,27 @@
 {% block content %}
 <section class="section-head">
     <div>
-        <span class="eyebrow">Simulado</span>
-        <h1>Treino com correção e banco de erros</h1>
-        <p>Use o filtro por matéria, escolha a quantidade e ataque direto o que você errou.</p>
+        <span class="eyebrow">{% if quiz_mode == 'official' %}Modo prova oficial{% else %}Simulado{% endif %}</span>
+        <h1>{% if quiz_mode == 'official' %}40 questões · 100 pontos · pesos reais{% else %}Treino com correção e banco de erros{% endif %}</h1>
+        <p>{% if quiz_mode == 'official' %}Distribuição idêntica ao edital: 10 de Português, 5 de Lógica, 5 de Informática, 5 locais e 15 específicas.{% else %}Use o filtro por matéria, escolha a quantidade e ataque direto o que você errou.{% endif %}</p>
     </div>
-    <div class="timer-box" data-quiz-timer>
-        <small>Tempo</small>
-        <strong id="quizTimer">00:00</strong>
+    <div class="timer-box" data-quiz-timer {% if quiz_mode == 'official' %}data-limit-seconds="14400"{% endif %}>
+        <small>{% if quiz_mode == 'official' %}Tempo restante{% else %}Tempo{% endif %}</small>
+        <strong id="quizTimer">{% if quiz_mode == 'official' %}04:00:00{% else %}00:00{% endif %}</strong>
     </div>
 </section>
 
+{% if quiz_mode == 'official' %}
+<section class="card official-mode-banner">
+    <div>
+        <strong>Critério oficial</strong>
+        <p>A nota mínima é 50 pontos. Para margem de classificação, mire 70 pontos ou mais nos treinos.</p>
+    </div>
+    <a class="btn btn-outline" href="{{ url_for('deep_simulado') }}">Sair do modo prova</a>
+</section>
+{% endif %}
+
+{% if quiz_mode != 'official' %}
 <form method="get" class="card filter-form">
     <div class="filter-grid filter-grid-quiz">
         <label>
@@ -47,13 +58,22 @@
         </div>
     </div>
 </form>
+{% endif %}
 
 {% if score %}
     <section class="score-layout">
         <article class="card score-card">
             <small>Resultado</small>
-            <h2>{{ score.correct }}/{{ score.total }}</h2>
-            <p>{{ score.percent }}% de acerto.</p>
+            {% if quiz_mode == 'official' %}
+                <h2>{{ score.points }} / 100</h2>
+                <p>{{ score.correct }} acertos em {{ score.total }} questões.</p>
+                <span class="result-status {% if score.approved %}approved{% else %}not-approved{% endif %}">
+                    {% if score.approved %}Acima do mínimo da objetiva{% else %}Abaixo dos 50 pontos mínimos{% endif %}
+                </span>
+            {% else %}
+                <h2>{{ score.correct }}/{{ score.total }}</h2>
+                <p>{{ score.percent }}% de acerto.</p>
+            {% endif %}
             {% if score.elapsed_seconds %}
                 <p>Tempo registrado: {{ (score.elapsed_seconds // 60) }}m {{ (score.elapsed_seconds % 60) }}s</p>
             {% endif %}
@@ -69,6 +89,27 @@
             {% endif %}
         </article>
     </section>
+    {% if quiz_mode == 'official' %}
+    <section class="card">
+        <div class="section-head inside"><div><span class="eyebrow">Diagnóstico</span><h2>Nota por matéria</h2></div></div>
+        <div class="table-scroll">
+            <table class="simple-table">
+                <thead><tr><th>Matéria</th><th>Acertos</th><th>Peso</th><th>Nota</th><th>Máximo</th></tr></thead>
+                <tbody>
+                    {% for row in score.breakdown %}
+                    <tr>
+                        <td>{{ row.title }}</td>
+                        <td>{{ row.correct }}/{{ row.total }}</td>
+                        <td>{{ row.weight }}</td>
+                        <td><strong>{{ row.points }}</strong></td>
+                        <td>{{ row.max_points }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
 {% endif %}
 
 <form method="post" class="stack large-gap" id="quizForm">
@@ -76,6 +117,7 @@
     <input type="hidden" name="subject" value="{{ selected_subject_slug }}">
     <input type="hidden" name="source" value="{{ selected_source }}">
     <input type="hidden" name="quantity" value="{{ selected_quantity }}">
+    <input type="hidden" name="mode" value="{{ quiz_mode }}">
     <input type="hidden" name="elapsed_seconds" id="elapsedSeconds" value="0">
 
     {% if questions %}
@@ -102,12 +144,13 @@
                     <div class="answer-box {% if user_answers.get(question.id) == question.answer %}ok{% else %}wrong{% endif %}">
                         <strong>Gabarito: {{ question.answer|upper }}</strong>
                         <p>{{ question.explanation }}</p>
+                        {% if question.legal_reference %}<small>Referência: {{ question.legal_reference }}</small>{% endif %}
                     </div>
                 {% endif %}
             </article>
         {% endfor %}
 
-        <button type="submit" class="btn btn-gold btn-full">Corrigir simulado</button>
+        <button type="submit" class="btn btn-gold btn-full">{% if quiz_mode == 'official' %}Encerrar e calcular nota oficial{% else %}Corrigir simulado{% endif %}</button>
     {% else %}
         <article class="card">
             <h3>Nenhuma questão encontrada</h3>

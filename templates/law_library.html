@@ -12,6 +12,7 @@
     <h3>Pontos para grifar</h3>
     <ul class="clean-list">{% for p in law.points %}<li>{{ p }}</li>{% endfor %}</ul>
     <div class="mini-panel"><strong>Como cai na prova</strong><p>{{ law.exam_tip }}</p></div>
+    {% if law.url %}<a class="btn btn-outline btn-full" href="{{ law.url }}" target="_blank" rel="noopener noreferrer">Abrir texto/fonte</a>{% endif %}
 </article>
 {% endfor %}
 </section>

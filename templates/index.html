@@ -11,7 +11,7 @@
         <div class="hero-actions">
             {% if current_user.is_authenticated %}
                 <a class="btn btn-gold" href="{{ url_for('dashboard') }}">Ir para o dashboard</a>
-                <a class="btn btn-outline" href="{{ url_for('continue_study') }}">Continuar estudando</a>
+                <a class="btn btn-outline" href="{{ url_for('quiz', mode='official') }}">Simular prova oficial</a>
             {% else %}
                 <a class="btn btn-gold" href="{{ url_for('register') }}">Começar agora</a>
                 <a class="btn btn-outline" href="{{ url_for('login') }}">Já tenho conta</a>
@@ -65,6 +65,18 @@
         <a class="btn btn-gold" href="{{ url_for('retification') }}">Ver mudanças</a>
     </article>
 </section>
+{% if exam_countdown.status == 'active' %}
+<section class="section">
+    <article class="card countdown-banner">
+        <div>
+            <span class="eyebrow">Reta final</span>
+            <h2>{{ exam_countdown.label }} para a prova</h2>
+            <p>Use o checklist do edital, o banco corrigido e a revisão imprimível para decidir o que estudar primeiro.</p>
+        </div>
+        <a class="btn btn-gold" href="{{ url_for('final_review') }}">Abrir revisão final</a>
+    </article>
+</section>
+{% endif %}
 {% endif %}
 
 {% if next_lesson %}
@@ -144,11 +156,11 @@
 
 <section class="section cta-card">
     <div>
-        <h2>Seu site ficou mais guiado</h2>
-        <p>Agora ele já traz caminho de continuidade, simulado com quantidade de questões e banco de erros com remoção individual.</p>
+        <h2>Preparação guiada pelo edital</h2>
+        <p>Checklist integral, aulas ampliadas, questões comentadas, simulado ponderado, banco de erros, revisão imprimível e TAF oficial.</p>
     </div>
     {% if current_user.is_authenticated %}
-        <a class="btn btn-gold" href="{{ url_for('quiz') }}">Abrir simulado</a>
+        <a class="btn btn-gold" href="{{ url_for('edital_checklist') }}">Conferir cobertura</a>
     {% else %}
         <a class="btn btn-gold" href="{{ url_for('register') }}">Criar conta e começar</a>
     {% endif %}

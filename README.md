@@ -1,97 +1,95 @@
-# Plataforma de Estudos GCM Pouso Alegre — v12
+# Plataforma de Estudos GCM Pouso Alegre — V15
 
-Versão melhorada da plataforma em Flask, com foco em segurança básica, fluxo de estudo mais guiado e UX mais prática.
+Sistema Flask preparado para o Concurso da Guarda Civil Municipal de Pouso Alegre/MG, Edital nº 01/2026, banca IBGP.
 
-## O que entrou nesta versão
+## O que esta versão oferece
 
-- home com atalho para continuar de onde parou
-- dashboard com ações rápidas
-- simulado com filtro de quantidade de questões
-- banco de erros com remoção individual
-- logout por POST
-- proteção simples por token CSRF nos formulários
-- healthcheck verificando banco
-- limpeza do projeto (sem banco SQLite e cache dentro do zip)
-- variáveis de ambiente de exemplo
+- checklist integral do Anexo II, com 76 tópicos e marcação por usuário;
+- aulas ampliadas e conteúdo vinculado ao edital;
+- banco com mais de 100 questões comentadas e corretamente filtráveis;
+- simulado oficial de 40 questões, 4 horas e nota ponderada de 0 a 100;
+- distribuição real: Português 25 pontos, Lógica 10, Informática 10, História/Geografia 10 e Específicos 45;
+- diagnóstico por matéria e histórico de tentativas;
+- banco automático de erros;
+- revisão final econômica para impressão;
+- biblioteca de leis e fontes oficiais;
+- flashcards de revisão ativa;
+- TAF com exercícios, execução, mínimos eliminatórios e tabelas de pontuação do Anexo V;
+- plano de reta final e checklist do dia da prova;
+- login e progresso individual;
+- Tutor IA por Gemini, Ollama local ou OpenAI opcional.
 
-## Como rodar
+> A plataforma ajuda a organizar e medir a preparação, mas não pode garantir aprovação. Para aumentar a margem, não use apenas o mínimo de 50 pontos como meta: busque 70 ou mais nos simulados.
 
-```bash
+## Executar no Windows
+
+Para iniciar com dois cliques, execute `INICIAR_WINDOWS.bat`. Na primeira vez, ele cria o ambiente e instala as dependências.
+
+Se preferir fazer manualmente, use o Prompt de Comando dentro da pasta:
+
+```bat
 python -m venv .venv
 .venv\Scripts\activate
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 python app.py
 ```
 
-Abra no navegador:
+Abra:
 
-```bash
+```text
 http://127.0.0.1:5000
 ```
 
-## Configuração opcional
+Na primeira execução, o banco SQLite é criado automaticamente na pasta `instance`.
+O pacote `tzdata` também é instalado para garantir o funcionamento do fuso de São Paulo no Windows.
 
-Crie um arquivo `.env` ou configure as variáveis do sistema com base no `.env.example`.
+## Tutor IA
 
-Variáveis úteis:
+Gemini e Ollama usam a integração já incluída no projeto.
 
-- `SECRET_KEY`
-- `FLASK_DEBUG`
-- `SESSION_COOKIE_SECURE`
-- `QUIZ_DEFAULT_LIMIT`
-- `QUIZ_MAX_HISTORY`
+Para habilitar também o provedor OpenAI:
 
-## Tecnologias
+```bat
+pip install -r requirements-ai.txt
+```
 
-- Flask
-- Flask-Login
-- Flask-SQLAlchemy
-- SQLite
+O Ollama funciona localmente. Exemplo:
 
-## Observação
+```bat
+ollama pull qwen2.5:3b
+ollama serve
+```
 
-Na primeira execução, o banco será criado automaticamente dentro da pasta `instance`.
+## Variáveis úteis
 
+Copie `.env.example` apenas como referência e configure as variáveis no Windows ou na hospedagem:
 
-## Tutor IA integrado
+- `SECRET_KEY`: obrigatória em publicação;
+- `DATABASE_URL`: SQLite local por padrão;
+- `ADMIN_EMAIL` ou `ADMIN_USERNAME`: define explicitamente o administrador;
+- `SESSION_COOKIE_SECURE=true`: use em produção HTTPS;
+- `GEMINI_API_KEY`, `OPENAI_API_KEY`: opcionais;
+- `AI_PROVIDER`, `GEMINI_MODEL`, `OPENAI_MODEL`, `OLLAMA_MODEL`: opcionais.
 
-- Nova página `Tutor IA` dentro do site.
-- Aceita chave da API no próprio navegador, sem gravar no banco.
-- Permite conversar com contexto da matéria aberta.
-- Requer a dependência `openai-agents` instalada no ambiente.
+Não existe mais administrador automático apenas por criar o usuário `admin`.
 
-## Atualização aplicada nesta entrega
+## Railway
 
-- PDF da Retificação nº 01 analisado e transformado em área própria no site.
-- Nova página `Retificação` com comparativo antes/agora, cronograma atualizado, critérios de desempate e etapas do concurso.
-- Dashboard e início agora exibem alerta da nova data da prova objetiva.
-- Simulado recebeu questões novas sobre a retificação para fixar data da prova, isenção e desempate.
+O projeto contém `Procfile` e pode iniciar com:
 
-Principais mudanças do edital consideradas:
+```text
+gunicorn app:app
+```
 
-- Prova objetiva: 02/08/2026 às 09h15.
-- Isenção: 02/06 a 05/06/2026.
-- Inscrições e envio de laudos: 02/06 a 02/07/2026.
-- Desempate: idade igual ou superior a 60 anos passa a ser o primeiro critério.
-- Curso de formação: 15/05 a 23/11/2027, com resultado final em 10/12/2027.
+Para manter SQLite entre deploys, use um volume persistente e defina, por exemplo:
 
-## Configuração da API Gemini
+```text
+DATABASE_URL=sqlite:////data/study_platform.db
+```
 
-O site agora permite usar o Gemini no Tutor IA.
+Veja também `README_DEPLOY.md`.
 
-Opções:
+## Fontes do conteúdo
 
-1. Pelo próprio site: entre em **API Gemini**, cole a chave, escolha o provedor **Gemini** e o modelo desejado. A chave fica apenas no navegador do usuário.
-2. Pelo servidor/Railway: configure a variável de ambiente `GEMINI_API_KEY`. Assim o tutor IA usa a chave do servidor quando o campo do formulário estiver vazio.
-
-Variáveis opcionais:
-
-- `AI_PROVIDER=gemini`
-- `GEMINI_MODEL=gemini-2.5-flash`
-- `GEMINI_API_KEY=sua_chave`
-
-Modelos Gemini disponíveis na interface:
-
-- `gemini-2.5-flash`
-- `gemini-2.5-flash-lite`
-- `gemini-2.5-pro`
+O menu **Fontes oficiais** reúne página do concurso, edital, Anexo II, TAF, leis municipais, Prefeitura e IBGE. Em caso de nova retificação, a publicação oficial mais recente sempre prevalece.

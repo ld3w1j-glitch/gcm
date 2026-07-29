@@ -8,9 +8,9 @@ import random
 import secrets
 import urllib.error
 import urllib.request
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from flask_login import (
@@ -50,6 +50,38 @@ from data import (
     TIE_BREAKER_ORDER,
     UPDATED_SCHEDULE,
 )
+from exam_content import (
+    EDITAL_CHECKLIST,
+    EXAM_BLUEPRINT,
+    FINAL_SPRINT_PLAN,
+    FLASHCARDS_V15,
+    LAW_LIBRARY_V15,
+    OFFICIAL_SOURCES,
+    TAF_OFFICIAL,
+    build_question_bank,
+    enhance_subjects,
+)
+
+
+SUBJECTS = enhance_subjects(SUBJECTS)
+QUIZ_QUESTIONS = build_question_bank(QUIZ_QUESTIONS)
+EDITAL_MAP = [
+    {
+        "title": subject["title"],
+        "slug": subject["slug"],
+        "weight": subject.get("weight", ""),
+        "priority": subject.get("priority_label", ""),
+        "lessons": len(subject["lessons"]),
+    }
+    for subject in SUBJECTS
+]
+
+try:
+    SAO_PAULO_TZ = ZoneInfo("America/Sao_Paulo")
+except ZoneInfoNotFoundError:
+    # Proteção para instalações do Python no Windows sem a base IANA.
+    # O Brasil não adota horário de verão desde 2019.
+    SAO_PAULO_TZ = timezone(timedelta(hours=-3), name="America/Sao_Paulo")
 
 
 def _env_flag(name: str, default: bool = False) -> bool:
@@ -121,6 +153,7 @@ class User(UserMixin, db.Model):
     email = db.Column(db.String(150), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     completed_lessons = db.Column(db.Text, default="[]", nullable=False)
+    completed_topics = db.Column(db.Text, default="[]", nullable=False)
     notes = db.Column(db.Text, default="{}", nullable=False)
     error_bank = db.Column(db.Text, default="[]", nullable=False)
     quiz_history = db.Column(db.Text, default="[]", nullable=False)
@@ -138,6 +171,12 @@ class User(UserMixin, db.Model):
 
     def set_completed_lessons(self, lesson_ids: set[str]) -> None:
         self.completed_lessons = json.dumps(sorted(lesson_ids), ensure_ascii=False)
+
+    def get_completed_topics(self) -> set[str]:
+        return _json_set(self.completed_topics)
+
+    def set_completed_topics(self, topic_ids: set[str]) -> None:
+        self.completed_topics = json.dumps(sorted(topic_ids), ensure_ascii=False)
 
     def get_notes(self) -> dict[str, str]:
         data = _json_obj(self.notes)
@@ -207,7 +246,7 @@ class SafeMathEvaluator:
 @function_tool
 def hora_brasil() -> str:
     """Retorna a data e hora atual no fuso horário de São Paulo, Brasil."""
-    now = datetime.now(ZoneInfo("America/Sao_Paulo"))
+    now = datetime.now(SAO_PAULO_TZ)
     return now.strftime("%d/%m/%Y %H:%M:%S")
 
 
@@ -414,13 +453,15 @@ def call_ollama_tutor(model: str, user_text: str, subject_slug: str, messages: l
 
 def is_admin_user(user: User) -> bool:
     admin_email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
-    admin_username = os.environ.get("ADMIN_USERNAME", "admin").strip().lower()
-    return bool(user.is_authenticated and (user.email.lower() == admin_email or user.username.lower() == admin_username))
+    admin_username = os.environ.get("ADMIN_USERNAME", "").strip().lower()
+    email_match = bool(admin_email and user.email.lower() == admin_email)
+    username_match = bool(admin_username and user.username.lower() == admin_username)
+    return bool(user.is_authenticated and (email_match or username_match))
 
 def admin_required(view_func):
     def wrapper(*args, **kwargs):
         if not is_admin_user(current_user):
-            flash("Acesso restrito ao administrador. Use usuário admin ou configure ADMIN_EMAIL.", "danger")
+            flash("Acesso restrito ao administrador configurado no servidor.", "danger")
             return redirect(url_for("dashboard"))
         return view_func(*args, **kwargs)
     wrapper.__name__ = view_func.__name__
@@ -465,6 +506,10 @@ def ensure_sqlite_schema() -> None:
 
     engine = db.engine
     if engine.url.get_backend_name() != "sqlite":
+        with engine.begin() as connection:
+            connection.execute(
+                sql_text("ALTER TABLE users ADD COLUMN IF NOT EXISTS completed_topics TEXT NOT NULL DEFAULT '[]'")
+            )
         return
 
     inspector = inspect(engine)
@@ -474,6 +519,7 @@ def ensure_sqlite_schema() -> None:
     existing_columns = {column["name"] for column in inspector.get_columns("users")}
     migrations = {
         "completed_lessons": "ALTER TABLE users ADD COLUMN completed_lessons TEXT NOT NULL DEFAULT '[]'",
+        "completed_topics": "ALTER TABLE users ADD COLUMN completed_topics TEXT NOT NULL DEFAULT '[]'",
         "notes": "ALTER TABLE users ADD COLUMN notes TEXT NOT NULL DEFAULT '{}'",
         "error_bank": "ALTER TABLE users ADD COLUMN error_bank TEXT NOT NULL DEFAULT '[]'",
         "quiz_history": "ALTER TABLE users ADD COLUMN quiz_history TEXT NOT NULL DEFAULT '[]'",
@@ -487,6 +533,7 @@ def ensure_sqlite_schema() -> None:
                 connection.execute(sql_text(statement))
 
         connection.execute(sql_text("UPDATE users SET completed_lessons = '[]' WHERE completed_lessons IS NULL"))
+        connection.execute(sql_text("UPDATE users SET completed_topics = '[]' WHERE completed_topics IS NULL"))
         connection.execute(sql_text("UPDATE users SET notes = '{}' WHERE notes IS NULL"))
         connection.execute(sql_text("UPDATE users SET error_bank = '[]' WHERE error_bank IS NULL"))
         connection.execute(sql_text("UPDATE users SET quiz_history = '[]' WHERE quiz_history IS NULL"))
@@ -570,6 +617,134 @@ def global_progress(user: User | None) -> dict[str, int]:
     return {"done": done, "total": total_lessons, "percent": percent}
 
 
+def edital_checklist_progress(user: User | None) -> dict[str, Any]:
+    completed = user.get_completed_topics() if user and user.is_authenticated else set()
+    groups: list[dict[str, Any]] = []
+    total = 0
+    done = 0
+    for raw_group in EDITAL_CHECKLIST:
+        items = []
+        for topic_id, title, priority in raw_group["items"]:
+            is_done = topic_id in completed
+            total += 1
+            done += int(is_done)
+            items.append(
+                {
+                    "id": topic_id,
+                    "title": title,
+                    "priority": priority,
+                    "completed": is_done,
+                }
+            )
+        group_done = sum(1 for item in items if item["completed"])
+        groups.append(
+            {
+                **{key: value for key, value in raw_group.items() if key != "items"},
+                "items": items,
+                "done": group_done,
+                "total": len(items),
+                "percent": int((group_done / len(items)) * 100) if items else 0,
+            }
+        )
+    return {
+        "groups": groups,
+        "done": done,
+        "total": total,
+        "percent": int((done / total) * 100) if total else 0,
+    }
+
+
+def exam_countdown() -> dict[str, Any]:
+    now = datetime.now(SAO_PAULO_TZ)
+    exam_at = datetime(2026, 8, 2, 9, 15, tzinfo=SAO_PAULO_TZ)
+    seconds = int((exam_at - now).total_seconds())
+    if seconds <= 0:
+        return {
+            "status": "finished",
+            "label": "A data prevista da prova já passou",
+            "days": 0,
+            "hours": 0,
+        }
+    days, remainder = divmod(seconds, 86400)
+    hours = remainder // 3600
+    return {
+        "status": "active",
+        "label": f"Faltam {days} dia(s) e {hours} hora(s)",
+        "days": days,
+        "hours": hours,
+    }
+
+
+def select_official_mock() -> list[dict[str, Any]]:
+    selected: list[dict[str, Any]] = []
+    for slug, meta in EXAM_BLUEPRINT.items():
+        pool = [question for question in QUESTION_BANK if question.get("subject_slug") == slug]
+        quantity = int(meta["questions"])
+        if len(pool) < quantity:
+            raise RuntimeError(
+                f"Banco insuficiente em {meta['title']}: {len(pool)} de {quantity} questões."
+            )
+        selected.extend(random.sample(pool, quantity))
+    return selected
+
+
+def calculate_breakdown(
+    questions: list[dict[str, Any]], user_answers: dict[str, str]
+) -> tuple[list[dict[str, Any]], float]:
+    rows: list[dict[str, Any]] = []
+    total_points = 0.0
+    for slug, meta in EXAM_BLUEPRINT.items():
+        group = [question for question in questions if question.get("subject_slug") == slug]
+        correct = sum(1 for question in group if user_answers.get(question["id"]) == question["answer"])
+        points = round(correct * float(meta["weight"]), 1)
+        total_points += points
+        rows.append(
+            {
+                "slug": slug,
+                "title": meta["title"],
+                "correct": correct,
+                "total": len(group),
+                "weight": meta["weight"],
+                "points": points,
+                "max_points": meta["max_points"],
+                "percent": int((correct / len(group)) * 100) if group else 0,
+            }
+        )
+    return rows, round(total_points, 1)
+
+
+def performance_summary(history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    totals = {
+        slug: {"correct": 0, "total": 0, "points": 0.0, "max_points": 0.0}
+        for slug in EXAM_BLUEPRINT
+    }
+    for attempt in history:
+        for row in attempt.get("breakdown", []) if isinstance(attempt.get("breakdown"), list) else []:
+            slug = row.get("slug")
+            if slug not in totals:
+                continue
+            totals[slug]["correct"] += int(row.get("correct", 0))
+            totals[slug]["total"] += int(row.get("total", 0))
+            totals[slug]["points"] += float(row.get("points", 0))
+            totals[slug]["max_points"] += float(row.get("max_points", 0))
+
+    result = []
+    for slug, meta in EXAM_BLUEPRINT.items():
+        item = totals[slug]
+        percent = int((item["correct"] / item["total"]) * 100) if item["total"] else 0
+        result.append(
+            {
+                "slug": slug,
+                "title": meta["title"],
+                "correct": item["correct"],
+                "total": item["total"],
+                "percent": percent,
+                "priority": meta["priority"],
+            }
+        )
+    return result
+
+
 
 def next_lesson_for_user(user: User) -> dict[str, Any] | None:
     completed = user.get_completed_lessons()
@@ -646,11 +821,15 @@ def get_quiz_questions_from_request() -> tuple[list[dict[str, Any]], str, str, s
     subject_slug = request.values.get("subject", "").strip()
     source = request.values.get("source", "all").strip() or "all"
     quantity_value = request.values.get("quantity", str(app.config["QUIZ_DEFAULT_LIMIT"])).strip()
+    mode = request.values.get("mode", "practice").strip()
 
     if request.method == "POST":
         question_ids = parse_question_ids(request.form.getlist("question_ids"))
         if question_ids:
             return [QUESTION_LOOKUP[qid] for qid in question_ids], subject_slug, source, quantity_value
+
+    if mode == "official":
+        return select_official_mock(), "", "all", "40"
 
     limit = normalize_quantity(quantity_value)
     questions = select_questions(subject_slug=subject_slug, source=source, limit=limit)
@@ -658,12 +837,15 @@ def get_quiz_questions_from_request() -> tuple[list[dict[str, Any]], str, str, s
 
 
 MATERIAL_CARDS = [
+    {"tag": "Edital", "title": "Checklist completo", "text": "Todos os tópicos do Anexo II, com prioridade, peso e marcação individual de estudo.", "endpoint": "edital_checklist"},
+    {"tag": "Reta final", "title": "Revisão para imprimir", "text": "Resumo de alto rendimento e plano dos últimos dias, em formato econômico para impressão.", "endpoint": "final_review"},
     {"tag": "Trilha", "title": "Missões de estudo", "text": "Ordem guiada para estudar legislação, português, lógica, informática e história local sem se perder.", "endpoint": "mission_path"},
     {"tag": "Lei seca", "title": "Biblioteca de leis", "text": "Leis comentadas em linguagem simples, com pontos para grifar e como costumam cair em prova.", "endpoint": "law_library"},
     {"tag": "Memorização", "title": "Flashcards", "text": "Cartões rápidos para revisar artigos, conceitos, datas e palavras-chave antes dos simulados.", "endpoint": "flashcards"},
     {"tag": "Prova", "title": "Simulado IBGP", "text": "Atalhos de treino por bloco e simulado geral com banco de erros automático.", "endpoint": "deep_simulado"},
     {"tag": "Físico", "title": "Preparação TAF", "text": "Plano base para corrida, força e mobilidade, com controle semanal manual.", "endpoint": "taf"},
     {"tag": "IA", "title": "Tutor especialista", "text": "Use o Tutor IA para pedir resumos, questões, explicação de artigos e revisão de erros.", "endpoint": "ai_tutor"},
+    {"tag": "Oficial", "title": "Fontes conferidas", "text": "Acesso direto ao edital, conteúdo programático, TAF, leis municipais e dados oficiais.", "endpoint": "official_sources"},
 ]
 
 STUDY_SEQUENCE = [
@@ -716,11 +898,20 @@ TAF_PLAN = [
 ]
 
 SIMULADO_BLOCKS = [
+    {"focus": "Prova real", "title": "Simulado oficial de 40 questões", "text": "Distribuição e pesos idênticos ao edital, com nota de 0 a 100.", "subject": "", "quantity": "40", "mode": "official"},
     {"focus": "Base", "title": "Português", "text": "Treino rápido para leitura e gramática.", "subject": "portugues", "quantity": "15"},
     {"focus": "Exatas", "title": "Raciocínio", "text": "Questões cronometradas para ganhar velocidade.", "subject": "logica", "quantity": "15"},
     {"focus": "Local", "title": "História e geografia", "text": "Bloco para memorizar Pouso Alegre.", "subject": "historia-geografia", "quantity": "15"},
     {"focus": "Lei", "title": "Conhecimentos específicos", "text": "Treino forte de legislação e atuação da GCM.", "subject": "especificos", "quantity": "20"},
     {"focus": "Correção", "title": "Banco de erros", "text": "Refaça apenas o que você errou.", "subject": "", "quantity": "all"},
+]
+
+# A versão V15 substitui os resumos genéricos por materiais vinculados ao
+# conteúdo programático oficial.
+LAW_LIBRARY = LAW_LIBRARY_V15
+FLASHCARDS = [
+    {"deck_slug": slug, "deck": deck, "q": question, "a": answer}
+    for slug, deck, question, answer in FLASHCARDS_V15
 ]
 
 
@@ -741,6 +932,9 @@ def inject_globals() -> dict[str, Any]:
         "default_ai_provider": DEFAULT_AI_PROVIDER,
         "default_agent_model": DEFAULT_AGENT_MODEL,
         "retification_info": RETIFICATION_INFO,
+        "exam_blueprint": EXAM_BLUEPRINT,
+        "exam_countdown": exam_countdown(),
+        "is_admin": is_admin_user(current_user) if current_user.is_authenticated else False,
     }
 
 
@@ -849,6 +1043,8 @@ def dashboard():
     next_lesson = next_lesson_for_user(current_user)
     average_score = int(sum(item.get("percent", 0) for item in quiz_history) / len(quiz_history)) if quiz_history else 0
     focus_message = recommended_focus(subject_cards, len(error_questions))
+    checklist = edital_checklist_progress(current_user)
+    performance = performance_summary(quiz_history)
 
     return render_template(
         "dashboard.html",
@@ -864,6 +1060,9 @@ def dashboard():
         average_score=average_score,
         completed_subjects=sum(1 for item in subject_cards if item["progress"]["percent"] == 100),
         focus_message=focus_message,
+        checklist=checklist,
+        performance=performance,
+        question_count=len(QUESTION_BANK),
     )
 
 
@@ -894,6 +1093,56 @@ def retification():
         tie_breaker_order=TIE_BREAKER_ORDER,
         contest_phases=CONTEST_PHASES,
     )
+
+
+@app.route("/edital")
+@login_required
+def edital_checklist():
+    return render_template(
+        "edital_checklist.html",
+        checklist=edital_checklist_progress(current_user),
+        blueprint=EXAM_BLUEPRINT,
+    )
+
+
+@app.post("/edital/toggle/<topic_id>")
+@login_required
+def toggle_edital_topic(topic_id: str):
+    valid_ids = {
+        item_id
+        for group in EDITAL_CHECKLIST
+        for item_id, _title, _priority in group["items"]
+    }
+    if topic_id not in valid_ids:
+        flash("Tópico do edital não encontrado.", "danger")
+        return redirect(url_for("edital_checklist"))
+
+    completed = current_user.get_completed_topics()
+    if topic_id in completed:
+        completed.remove(topic_id)
+    else:
+        completed.add(topic_id)
+    current_user.set_completed_topics(completed)
+    db.session.commit()
+    return redirect(request.referrer or url_for("edital_checklist"))
+
+
+@app.route("/revisao-final")
+@login_required
+def final_review():
+    return render_template(
+        "final_review.html",
+        sprint_plan=FINAL_SPRINT_PLAN,
+        laws=LAW_LIBRARY,
+        blueprint=EXAM_BLUEPRINT,
+        checklist=edital_checklist_progress(current_user),
+    )
+
+
+@app.route("/fontes-oficiais")
+@login_required
+def official_sources():
+    return render_template("official_sources.html", sources=OFFICIAL_SOURCES)
 
 
 @app.route("/subject/<slug>", methods=["GET", "POST"])
@@ -982,7 +1231,7 @@ def flashcards():
 @app.route("/taf")
 @login_required
 def taf():
-    return render_template("taf.html", taf_plan=TAF_PLAN)
+    return render_template("taf.html", taf=TAF_OFFICIAL)
 
 
 @app.route("/simulado-ibgp")
@@ -1001,6 +1250,7 @@ def plan():
 @login_required
 def quiz():
     questions, subject_slug, source, quantity_value = get_quiz_questions_from_request()
+    quiz_mode = request.values.get("mode", "practice").strip()
     score = None
     user_answers: dict[str, str] = {}
     wrong_questions: list[dict[str, Any]] = []
@@ -1020,21 +1270,32 @@ def quiz():
                 wrong_ids.add(question["id"])
 
         current_user.save_error_bank(wrong_ids)
+        breakdown, weighted_points = calculate_breakdown(questions, user_answers)
         score = {
             "correct": correct,
             "total": len(questions),
-            "percent": int((correct / len(questions)) * 100) if questions else 0,
+            "percent": int(weighted_points) if quiz_mode == "official" else (int((correct / len(questions)) * 100) if questions else 0),
             "elapsed_seconds": int(elapsed_seconds or 0) if str(elapsed_seconds).isdigit() else 0,
+            "points": weighted_points if quiz_mode == "official" else None,
+            "approved": weighted_points >= 50 if quiz_mode == "official" else None,
+            "breakdown": breakdown,
         }
         current_user.add_quiz_attempt(
             {
                 "timestamp": datetime.now(UTC).strftime("%d/%m/%Y %H:%M"),
-                "subject": get_subject(subject_slug)["title"] if subject_slug and get_subject(subject_slug) else "Simulado geral",
+                "subject": (
+                    "Simulado oficial — 40 questões"
+                    if quiz_mode == "official"
+                    else (get_subject(subject_slug)["title"] if subject_slug and get_subject(subject_slug) else "Simulado geral")
+                ),
                 "source": "Banco de erros" if source == "errors" else "Banco principal",
                 "correct": score["correct"],
                 "total": score["total"],
                 "percent": score["percent"],
                 "quantity": len(questions),
+                "mode": quiz_mode,
+                "points": score["points"],
+                "breakdown": breakdown,
             }
         )
         db.session.commit()
@@ -1052,6 +1313,7 @@ def quiz():
         selected_source=source,
         selected_quantity=quantity_value,
         subject_options=SUBJECTS,
+        quiz_mode=quiz_mode,
     )
 
 
@@ -1090,6 +1352,7 @@ def clear_error_bank():
 @login_required
 def reset_progress():
     current_user.set_completed_lessons(set())
+    current_user.set_completed_topics(set())
     current_user.notes = "{}"
     current_user.error_bank = "[]"
     current_user.quiz_history = "[]"
@@ -1234,7 +1497,7 @@ def health():
 
     return {
         "status": "ok" if db_ok else "degraded",
-        "app": "gcm-study-platform-v12",
+        "app": "gcm-study-platform-v15",
         "database": "ok" if db_ok else "error",
     }
 

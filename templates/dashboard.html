@@ -18,6 +18,17 @@
     </div>
 </section>
 
+{% if exam_countdown.status == 'active' %}
+<section class="card countdown-banner">
+    <div>
+        <span class="eyebrow">02/08/2026 · 09h15</span>
+        <h2>{{ exam_countdown.label }} para a prova</h2>
+        <p>Portões fecham às 09h00. Neste momento, revisão por erro e legislação específica valem mais que abrir conteúdo aleatório.</p>
+    </div>
+    <a class="btn btn-gold" href="{{ url_for('final_review') }}">Abrir reta final</a>
+</section>
+{% endif %}
+
 <section class="cards four dashboard-top-grid">
     <article class="card stat-card">
         <small>Progresso geral</small>
@@ -39,9 +50,31 @@
         <strong>{{ completed_subjects }}</strong>
         <p>Disciplinas concluídas por completo.</p>
     </article>
+    <article class="card stat-card">
+        <small>Cobertura do edital</small>
+        <strong>{{ checklist.percent }}%</strong>
+        <p>{{ checklist.done }} de {{ checklist.total }} tópicos marcados.</p>
+    </article>
+    <article class="card stat-card">
+        <small>Banco disponível</small>
+        <strong>{{ question_count }}</strong>
+        <p>Questões comentadas e filtráveis.</p>
+    </article>
 </section>
 
 <section class="cards four quick-actions-grid">
+    <article class="card quick-action-card special-action">
+        <span class="eyebrow">Prioridade</span>
+        <h2>Simulado oficial</h2>
+        <p>40 questões, quatro horas e nota ponderada de 0 a 100 como no edital.</p>
+        <a class="btn btn-gold btn-full" href="{{ url_for('quiz', mode='official') }}">Iniciar prova</a>
+    </article>
+    <article class="card quick-action-card">
+        <span class="eyebrow">Cobertura</span>
+        <h2>Checklist do edital</h2>
+        <p>Veja exatamente o que ainda não foi estudado em cada matéria.</p>
+        <a class="btn btn-outline btn-full" href="{{ url_for('edital_checklist') }}">Abrir checklist</a>
+    </article>
     <article class="card quick-action-card special-action">
         <span class="eyebrow">Novo</span>
         <h2>Central de materiais</h2>
@@ -91,6 +124,33 @@
             {% if next_lesson %}<a class="btn btn-gold btn-full" href="{{ url_for('ai_tutor', subject=next_lesson.subject.slug) }}">Tutor da próxima matéria</a>{% endif %}
         </div>
     </article>
+</section>
+
+<section class="card performance-card">
+    <div class="section-head inside">
+        <div>
+            <span class="eyebrow">Diagnóstico real</span>
+            <h2>Desempenho por matéria</h2>
+            <p>É calculado a partir dos simulados realizados nesta versão.</p>
+        </div>
+    </div>
+    <div class="performance-grid">
+        {% for item in performance %}
+        <article class="mini-panel performance-item">
+            <div>
+                <strong>{{ item.title }}</strong>
+                <small>Prioridade {{ item.priority|lower }}</small>
+            </div>
+            {% if item.total %}
+                <span class="score-pill">{{ item.percent }}%</span>
+                <p>{{ item.correct }} acertos em {{ item.total }} respostas.</p>
+            {% else %}
+                <span class="score-pill neutral">—</span>
+                <p>Faça um simulado oficial para medir.</p>
+            {% endif %}
+        </article>
+        {% endfor %}
+    </div>
 </section>
 
 <section class="dashboard-grid">

@@ -70,15 +70,41 @@ document.addEventListener("DOMContentLoaded", () => {
     const elapsedField = document.getElementById("elapsedSeconds");
     if (timerDisplay && elapsedField) {
         const startedAt = Date.now();
+        const timerBox = document.querySelector("[data-quiz-timer]");
+        const limitSeconds = Number(timerBox?.dataset.limitSeconds || 0);
         const tick = () => {
             const elapsed = Math.floor((Date.now() - startedAt) / 1000);
-            const minutes = String(Math.floor(elapsed / 60)).padStart(2, "0");
-            const seconds = String(elapsed % 60).padStart(2, "0");
-            timerDisplay.textContent = `${minutes}:${seconds}`;
             elapsedField.value = String(elapsed);
+            if (limitSeconds > 0) {
+                const remaining = Math.max(0, limitSeconds - elapsed);
+                const hours = String(Math.floor(remaining / 3600)).padStart(2, "0");
+                const minutes = String(Math.floor((remaining % 3600) / 60)).padStart(2, "0");
+                const seconds = String(remaining % 60).padStart(2, "0");
+                timerDisplay.textContent = `${hours}:${minutes}:${seconds}`;
+                if (remaining === 0) timerBox?.classList.add("time-over");
+            } else {
+                const minutes = String(Math.floor(elapsed / 60)).padStart(2, "0");
+                const seconds = String(elapsed % 60).padStart(2, "0");
+                timerDisplay.textContent = `${minutes}:${seconds}`;
+            }
         };
         tick();
         setInterval(tick, 1000);
+    }
+
+    const quizForm = document.getElementById("quizForm");
+    if (quizForm) {
+        quizForm.addEventListener("submit", (event) => {
+            const names = new Set(
+                Array.from(quizForm.querySelectorAll(".question-card input[type='radio']")).map((input) => input.name)
+            );
+            const unanswered = Array.from(names).filter(
+                (name) => !quizForm.querySelector(`input[type='radio'][name='${CSS.escape(name)}']:checked`)
+            );
+            if (unanswered.length && !window.confirm(`Ainda há ${unanswered.length} questão(ões) sem resposta. Deseja corrigir assim mesmo?`)) {
+                event.preventDefault();
+            }
+        });
     }
 });
 

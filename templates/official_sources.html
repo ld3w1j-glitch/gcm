@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Fontes oficiais | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="section-head">
+    <div>
+        <span class="eyebrow">Conteúdo verificável</span>
+        <h1>Fontes oficiais conferidas</h1>
+        <p>Use estes links para confirmar comunicados, retificações e o texto integral das normas. Em caso de divergência, prevalece sempre a publicação oficial mais recente.</p>
+    </div>
+</section>
+
+<section class="cards two">
+    {% for source in sources %}
+    <article class="card source-card">
+        <span class="eyebrow">{{ source.kind }}</span>
+        <h2>{{ source.title }}</h2>
+        <p>{{ source.use }}</p>
+        <a class="btn btn-outline btn-full" href="{{ source.url }}" target="_blank" rel="noopener noreferrer">Abrir fonte oficial</a>
+    </article>
+    {% endfor %}
+</section>
+{% endblock %}

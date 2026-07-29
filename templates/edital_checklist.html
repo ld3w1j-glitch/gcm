@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Checklist do edital | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="section-head">
+    <div>
+        <span class="eyebrow">Anexo II conferido</span>
+        <h1>Checklist completo do edital</h1>
+        <p>Marque apenas o que você estudou e testou por questões. Assim fica visível o que ainda pode custar pontos.</p>
+    </div>
+    <div class="metric-box checklist-main-metric">
+        <small>Cobertura do edital</small>
+        <strong>{{ checklist.percent }}%</strong>
+        <p>{{ checklist.done }} de {{ checklist.total }} tópicos</p>
+    </div>
+</section>
+
+<section class="card exam-matrix">
+    <div class="section-head inside">
+        <div>
+            <span class="eyebrow">Peso real</span>
+            <h2>Distribuição da prova</h2>
+        </div>
+    </div>
+    <div class="table-scroll">
+        <table class="simple-table">
+            <thead>
+                <tr><th>Matéria</th><th>Questões</th><th>Peso</th><th>Pontos</th><th>Prioridade</th></tr>
+            </thead>
+            <tbody>
+                {% for slug, item in blueprint.items() %}
+                <tr>
+                    <td>{{ item.title }}</td>
+                    <td>{{ item.questions }}</td>
+                    <td>{{ item.weight }}</td>
+                    <td><strong>{{ item.max_points }}</strong></td>
+                    <td><span class="priority-badge priority-{{ item.priority|lower|replace(' ', '-') }}">{{ item.priority }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="stack large-gap checklist-groups">
+    {% for group in checklist.groups %}
+    <article class="card checklist-group">
+        <div class="subject-top">
+            <div>
+                <span class="eyebrow">{{ group.points }} pontos</span>
+                <h2>{{ group.title }}</h2>
+                <p>{{ group.done }} de {{ group.total }} tópicos marcados.</p>
+            </div>
+            <div class="checklist-percent">{{ group.percent }}%</div>
+        </div>
+        <div class="progress-bar"><span style="width: {{ group.percent }}%"></span></div>
+
+        <div class="checklist-items">
+            {% for item in group["items"] %}
+            <form method="post" action="{{ url_for('toggle_edital_topic', topic_id=item.id) }}" class="checklist-item {% if item.completed %}is-complete{% endif %}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" aria-label="Alternar tópico {{ item.title }}">
+                    <span class="check-box">{% if item.completed %}✓{% endif %}</span>
+                    <span class="check-copy">
+                        <strong>{{ item.title }}</strong>
+                        <small>Prioridade {{ item.priority|lower }}</small>
+                    </span>
+                </button>
+            </form>
+            {% endfor %}
+        </div>
+        <a class="btn btn-outline" href="{{ url_for('subject_detail', slug=group.slug) }}">Estudar esta matéria</a>
+    </article>
+    {% endfor %}
+</section>
+{% endblock %}

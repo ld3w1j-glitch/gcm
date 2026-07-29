@@ -1,18 +1,66 @@
 {% extends "base.html" %}
-{% block title %}TAF | {{ exam_info.title }}{% endblock %}
+{% block title %}TAF oficial | {{ exam_info.title }}{% endblock %}
 {% block content %}
-<section class="section-head"><div><span class="eyebrow">Preparação física</span><h1>Plano de TAF</h1><p>Área para organizar corrida, força, mobilidade e evolução semanal. Ajuste conforme exigências oficiais do edital e orientação profissional.</p></div></section>
-<section class="cards three">
-{% for item in taf_plan %}
-<article class="card">
-    <span class="eyebrow">{{ item.frequency }}</span>
-    <h2>{{ item.title }}</h2>
-    <p>{{ item.goal }}</p>
-    <ul class="clean-list">{% for step in item.steps %}<li>{{ step }}</li>{% endfor %}</ul>
-</article>
-{% endfor %}
+<section class="section-head">
+    <div>
+        <span class="eyebrow">{{ taf.source }}</span>
+        <h1>Índices oficiais do TAF</h1>
+        <p>{{ taf.warning }}</p>
+    </div>
 </section>
-<section class="card"><div class="section-head inside"><div><span class="eyebrow">Registro manual</span><h2>Modelo de controle semanal</h2></div></div>
-<table class="simple-table"><thead><tr><th>Dia</th><th>Treino</th><th>Meta</th><th>Resultado</th></tr></thead><tbody>{% for day in ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado'] %}<tr><td>{{ day }}</td><td>________________</td><td>________________</td><td>________________</td></tr>{% endfor %}</tbody></table>
+
+<section class="stack large-gap">
+    {% for test in taf.tests %}
+    <article class="card taf-official-card">
+        <div class="subject-top">
+            <div>
+                <span class="eyebrow">Teste {{ loop.index }}</span>
+                <h2>{{ test.title }}</h2>
+            </div>
+            <div class="taf-minimum">
+                <small>Mínimo eliminatório</small>
+                <strong>{{ test.minimum }}</strong>
+            </div>
+        </div>
+
+        <div class="taf-grid">
+            <div>
+                <h3>Execução válida</h3>
+                <ul class="clean-list">{% for rule in test.rules %}<li>{{ rule }}</li>{% endfor %}</ul>
+                <div class="mini-panel"><strong>Faixa máxima</strong><p>{{ test.maximum }}</p></div>
+            </div>
+            <div class="table-scroll">
+                <table class="simple-table compact-table">
+                    <thead><tr><th>Desempenho</th><th>Pontos</th></tr></thead>
+                    <tbody>
+                    {% for mark, points in test.scores %}
+                        <tr><td>{{ mark }}</td><td><strong>{{ points }}</strong></td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </article>
+    {% endfor %}
+</section>
+
+<section class="card">
+    <div class="section-head inside">
+        <div>
+            <span class="eyebrow">Registro</span>
+            <h2>Controle semanal de treino</h2>
+        </div>
+        <button class="btn btn-outline" type="button" onclick="window.print()">Imprimir tabela</button>
+    </div>
+    <div class="table-scroll">
+        <table class="simple-table">
+            <thead><tr><th>Dia</th><th>Barra</th><th>Abdominal/30s</th><th>Corrida/12min</th><th>Observações</th></tr></thead>
+            <tbody>
+                {% for day in ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'] %}
+                <tr><td>{{ day }}</td><td>________</td><td>________</td><td>________</td><td>________________</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </section>
 {% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Revisão final | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="section-head no-print-actions">
+    <div>
+        <span class="eyebrow">Reta final</span>
+        <h1>Revisão de alto rendimento</h1>
+        <p>Use na tela ou imprima em preto e branco. O foco é consolidar o que mais rende pontos, sem abrir uma quantidade irreal de conteúdo novo.</p>
+    </div>
+    <button class="btn btn-gold" type="button" onclick="window.print()">Imprimir revisão</button>
+</section>
+
+<section class="card print-title">
+    <span class="eyebrow">GCM Pouso Alegre · Edital 01/2026</span>
+    <h2>Mapa da prova e revisão final</h2>
+    <p>Aprovação na objetiva: mínimo de 50 pontos em 100. Meta prudente de treino: 70 pontos ou mais.</p>
+</section>
+
+<section class="cards five compact-cards exam-weight-cards">
+    {% for slug, item in blueprint.items() %}
+    <article class="card">
+        <small>{{ item.questions }} questões × {{ item.weight }}</small>
+        <h3>{{ item.title }}</h3>
+        <strong>{{ item.max_points }} pts</strong>
+    </article>
+    {% endfor %}
+</section>
+
+<section class="card coverage-card">
+    <div>
+        <span class="eyebrow">Sua cobertura</span>
+        <h2>{{ checklist.percent }}% do edital marcado</h2>
+        <p>{{ checklist.done }} de {{ checklist.total }} tópicos. Tópico marcado não substitui questão: confirme sempre pelo desempenho.</p>
+    </div>
+    <a class="btn btn-outline no-print-actions" href="{{ url_for('edital_checklist') }}">Abrir checklist</a>
+</section>
+
+<section class="stack review-laws">
+    {% for law in laws %}
+    <article class="card review-sheet">
+        <div class="review-sheet-head">
+            <span class="eyebrow">{{ law.kind }}</span>
+            <h2>{{ law.title }}</h2>
+        </div>
+        <p>{{ law.why }}</p>
+        <ul class="clean-list">
+            {% for point in law.points %}<li>{{ point }}</li>{% endfor %}
+        </ul>
+        <div class="mini-panel"><strong>Pegadinha/foco</strong><p>{{ law.exam_tip }}</p></div>
+    </article>
+    {% endfor %}
+</section>
+
+<section class="card sprint-section page-break-before">
+    <div class="section-head inside">
+        <div>
+            <span class="eyebrow">Plano curto</span>
+            <h2>Últimos dias</h2>
+        </div>
+    </div>
+    <div class="timeline">
+        {% for item in sprint_plan %}
+        <div class="timeline-item">
+            <div class="timeline-dot"></div>
+            <div>
+                <strong>{{ item.day }} — {{ item.title }}</strong>
+                <p>{{ item.duration }}</p>
+                <ul class="clean-list">{% for task in item.tasks %}<li>{{ task }}</li>{% endfor %}</ul>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="card exam-day-box">
+    <h2>Checklist do dia da prova</h2>
+    <ul class="clean-list">
+        <li>Documento original com foto aceito pelo edital.</li>
+        <li>Caneta esferográfica azul ou preta, com estrutura transparente.</li>
+        <li>Garrafa transparente sem rótulo; lanche em embalagem transparente sem rótulo.</li>
+        <li>CDI/local conferido e trajeto planejado.</li>
+        <li>Chegada recomendada antes das 08h15; fechamento dos portões às 09h00; início às 09h15.</li>
+        <li>Celular completamente desligado e lacrado conforme orientação da banca.</li>
+    </ul>
+</section>
+{% endblock %}
