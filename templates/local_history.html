@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}História completa de Pouso Alegre | {{ exam_info.title }}{% endblock %}
+{% block content %}
+<section class="history-hero card">
+    <div>
+        <span class="eyebrow">Leitura completa · fontes oficiais</span>
+        <h1>{{ overview.title }}</h1>
+        <p>{{ overview.lead }}</p>
+        <div class="chip-row">
+            <span class="chip">{{ chapters|length }} capítulos</span>
+            <span class="chip">{{ timeline|length }} marcos cronológicos</span>
+            <span class="chip">{{ local_question_count }} questões locais</span>
+        </div>
+    </div>
+    <div class="history-hero-actions no-print-actions">
+        <button class="btn btn-outline" type="button" onclick="window.print()">Imprimir material</button>
+        <a class="btn btn-gold" href="{{ url_for('quiz', subject='historia-geografia', quantity='20') }}">Fazer 20 questões</a>
+    </div>
+</section>
+
+<section class="history-method-grid">
+    <article class="card">
+        <span class="eyebrow">Como compreender</span>
+        <h2>Não decore fatos soltos</h2>
+        <p>{{ overview.exam_method }}</p>
+    </article>
+    <article class="card history-warning">
+        <span class="eyebrow">Cuidado com a fonte</span>
+        <h2>Tradição x fato administrativo</h2>
+        <p>{{ overview.source_warning }}</p>
+    </article>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <span class="eyebrow">Roteiro de leitura</span>
+            <h2>Estude em quatro sessões</h2>
+        </div>
+    </div>
+    <div class="cards two history-plan">
+        {% for item in reading_plan %}
+        <article class="card">
+            <div class="subject-top">
+                <div>
+                    <span class="eyebrow">{{ item.session }} · {{ item.duration }}</span>
+                    <h3>{{ item.goal }}</h3>
+                </div>
+            </div>
+            <ul class="clean-list">
+                {% for chapter in item.chapters %}<li>{{ chapter }}</li>{% endfor %}
+            </ul>
+            <div class="mini-panel"><strong>Atividade</strong><p>{{ item.task }}</p></div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="history-layout">
+    <aside class="card history-index no-print-actions">
+        <span class="eyebrow">Índice</span>
+        <h2>Capítulos</h2>
+        <nav>
+            {% for chapter in chapters %}
+            <a href="#{{ chapter.id }}"><span>{{ chapter.number }}</span>{{ chapter.title }}</a>
+            {% endfor %}
+            <a href="#linha-do-tempo"><span>→</span>Linha do tempo</a>
+            <a href="#geografia-urbana"><span>→</span>Conceitos urbanos</a>
+            <a href="#glossario"><span>→</span>Glossário</a>
+        </nav>
+    </aside>
+
+    <div class="stack large-gap history-reading">
+        {% for chapter in chapters %}
+        <article class="card history-chapter" id="{{ chapter.id }}">
+            <div class="history-chapter-head">
+                <span class="history-chapter-number">{{ chapter.number }}</span>
+                <div>
+                    <span class="eyebrow">Capítulo {{ chapter.number }}</span>
+                    <h2>{{ chapter.title }}</h2>
+                    <p>{{ chapter.summary }}</p>
+                </div>
+            </div>
+
+            <div class="history-prose">
+                {% for paragraph in chapter.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+            </div>
+
+            <div class="lesson-two-cols">
+                <div class="content-block">
+                    <strong>O que guardar</strong>
+                    <div class="chip-row">
+                        {% for point in chapter.key_points %}<span class="chip">{{ point }}</span>{% endfor %}
+                    </div>
+                </div>
+                <div class="content-block history-exam-alert">
+                    <strong>Pegadinha provável</strong>
+                    <p>{{ chapter.exam_alert }}</p>
+                </div>
+            </div>
+
+            <div class="history-sources-inline">
+                <small>Base deste capítulo:</small>
+                {% for source_id in chapter.sources %}
+                    {% for source in sources %}
+                        {% if source.id == source_id %}
+                        <a href="{{ source.url }}" target="_blank" rel="noopener">{{ source.title }}</a>
+                        {% endif %}
+                    {% endfor %}
+                {% endfor %}
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="section page-break-before" id="linha-do-tempo">
+    <div class="section-head">
+        <div>
+            <span class="eyebrow">Memorização contextual</span>
+            <h2>Linha do tempo de Pouso Alegre</h2>
+            <p>Leia de cima para baixo e tente explicar o que mudou em cada etapa.</p>
+        </div>
+    </div>
+    <div class="history-timeline">
+        {% for item in timeline %}
+        <article class="history-timeline-item">
+            <div class="history-date">{{ item.date }}</div>
+            <div class="history-timeline-copy">
+                <span class="mini-tag">{{ item.kind }}</span>
+                <h3>{{ item.title }}</h3>
+                <p>{{ item.text }}</p>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="section" id="geografia-urbana">
+    <div class="section-head">
+        <div>
+            <span class="eyebrow">Geografia urbana</span>
+            <h2>Conceitos para interpretar a cidade</h2>
+        </div>
+    </div>
+    <div class="cards three">
+        {% for item in urban_context %}
+        <article class="card urban-concept">
+            <h3>{{ item.title }}</h3>
+            <p>{{ item.definition }}</p>
+            <div class="mini-panel"><strong>Ligação local</strong><p>{{ item.local_connection }}</p></div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="card" id="glossario">
+    <div class="section-head inside">
+        <div>
+            <span class="eyebrow">Vocabulário histórico</span>
+            <h2>Palavras que mudam a resposta</h2>
+        </div>
+    </div>
+    <div class="table-scroll">
+        <table class="simple-table">
+            <thead><tr><th>Termo</th><th>Significado no contexto</th></tr></thead>
+            <tbody>
+                {% for term, meaning in glossary %}
+                <tr><td><strong>{{ term }}</strong></td><td>{{ meaning }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <span class="eyebrow">Conferência</span>
+            <h2>Fontes para aprofundar</h2>
+            <p>Os números populacionais podem mudar. Confira sempre o ano e a publicação oficial mais recente.</p>
+        </div>
+    </div>
+    <div class="cards two">
+        {% for source in sources %}
+        <article class="card source-card">
+            <h3>{{ source.title }}</h3>
+            <p>{{ source.use }}</p>
+            <a class="btn btn-outline" href="{{ source.url }}" target="_blank" rel="noopener">Abrir fonte</a>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="card history-final-cta no-print-actions">
+    <div>
+        <span class="eyebrow">Transforme leitura em nota</span>
+        <h2>Agora faça as questões sem consultar</h2>
+        <p>Na correção, volte ao capítulo correspondente e explique por que as outras alternativas estavam erradas.</p>
+    </div>
+    <div class="button-row">
+        <a class="btn btn-outline" href="{{ url_for('flashcards', deck='pouso-alegre') }}">Revisar flashcards</a>
+        <a class="btn btn-gold" href="{{ url_for('quiz', subject='historia-geografia', quantity='20') }}">Treinar história local</a>
+    </div>
+</section>
+{% endblock %}

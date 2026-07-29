@@ -1326,6 +1326,260 @@ textarea {
     background: rgba(255, 125, 125, 0.12);
 }
 
+.history-hero,
+.history-method-grid,
+.history-layout,
+.history-chapter-head,
+.history-timeline-item,
+.history-final-cta {
+    display: grid;
+    gap: 1.35rem;
+}
+
+.history-hero {
+    grid-template-columns: minmax(0, 1.4fr) auto;
+    align-items: center;
+    margin-bottom: 1.35rem;
+    background:
+        radial-gradient(circle at 88% 22%, rgba(243, 208, 138, 0.15), transparent 28%),
+        linear-gradient(180deg, rgba(11, 30, 56, 0.98), rgba(7, 15, 27, 0.92));
+}
+
+.history-hero h1 {
+    margin: 0.65rem 0;
+    font-size: clamp(2.2rem, 5vw, 4.2rem);
+    line-height: 1;
+    letter-spacing: -0.045em;
+}
+
+.history-hero .chip-row {
+    margin-top: 1rem;
+}
+
+.history-hero-actions,
+.button-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.history-hero-actions {
+    justify-content: flex-end;
+}
+
+.history-method-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.history-method-grid h2,
+.history-plan h3 {
+    margin: 0.55rem 0;
+}
+
+.history-warning {
+    border-color: rgba(255, 194, 102, 0.38);
+    background:
+        linear-gradient(180deg, rgba(71, 44, 12, 0.28), rgba(9, 20, 38, 0.94));
+}
+
+.history-plan .mini-panel {
+    margin-top: 1rem;
+}
+
+.history-plan .mini-panel p,
+.urban-concept .mini-panel p {
+    margin-top: 0.35rem;
+}
+
+.history-layout {
+    grid-template-columns: minmax(230px, 0.3fr) minmax(0, 1fr);
+    align-items: start;
+    margin-top: 2.5rem;
+}
+
+.history-index {
+    position: sticky;
+    top: 105px;
+    max-height: calc(100vh - 125px);
+    overflow-y: auto;
+}
+
+.history-index h2 {
+    margin: 0.5rem 0 0.9rem;
+}
+
+.history-index nav {
+    display: grid;
+    gap: 0.3rem;
+}
+
+.history-index a {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    gap: 0.55rem;
+    align-items: center;
+    padding: 0.58rem 0.65rem;
+    border-radius: 12px;
+    color: var(--muted);
+    line-height: 1.35;
+}
+
+.history-index a:hover {
+    color: var(--text);
+    background: rgba(243, 208, 138, 0.08);
+}
+
+.history-index a span {
+    color: var(--gold-2);
+    font-weight: 900;
+    text-align: center;
+}
+
+.history-chapter {
+    scroll-margin-top: 110px;
+}
+
+.history-chapter-head {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    padding-bottom: 1.1rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.history-chapter-head h2 {
+    margin: 0.35rem 0 0.55rem;
+    font-size: clamp(1.6rem, 3vw, 2.25rem);
+}
+
+.history-chapter-number {
+    width: 3.2rem;
+    height: 3.2rem;
+    display: grid;
+    place-items: center;
+    border-radius: 16px;
+    color: #09111d;
+    background: linear-gradient(180deg, #f1cc7d, #b87927);
+    font-size: 1.25rem;
+    font-weight: 900;
+}
+
+.history-prose {
+    margin-top: 1.25rem;
+}
+
+.history-prose p + p {
+    margin-top: 1rem;
+}
+
+.history-exam-alert {
+    border-color: rgba(255, 125, 125, 0.25);
+    background: rgba(255, 125, 125, 0.06);
+}
+
+.history-exam-alert p {
+    margin-top: 0.5rem;
+}
+
+.history-sources-inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.85rem;
+    align-items: center;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.history-sources-inline a {
+    color: var(--gold-2);
+    text-decoration: underline;
+    text-decoration-color: rgba(243, 208, 138, 0.35);
+    text-underline-offset: 0.2rem;
+}
+
+.history-timeline {
+    position: relative;
+    display: grid;
+    gap: 1rem;
+    max-width: 920px;
+}
+
+.history-timeline::before {
+    content: "";
+    position: absolute;
+    left: 7.2rem;
+    top: 1rem;
+    bottom: 1rem;
+    width: 1px;
+    background: linear-gradient(var(--gold), rgba(213, 155, 69, 0.1));
+}
+
+.history-timeline-item {
+    position: relative;
+    grid-template-columns: 6rem minmax(0, 1fr);
+}
+
+.history-date {
+    padding: 1rem 0;
+    color: var(--gold-2);
+    font-weight: 900;
+    text-align: right;
+}
+
+.history-timeline-copy {
+    position: relative;
+    padding: 1.1rem 1.2rem;
+    margin-left: 1.4rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.history-timeline-copy::before {
+    content: "";
+    position: absolute;
+    left: -1.74rem;
+    top: 1.45rem;
+    width: 0.62rem;
+    height: 0.62rem;
+    border: 3px solid var(--bg);
+    border-radius: 50%;
+    background: var(--gold-2);
+}
+
+.history-timeline-copy h3 {
+    margin: 0.55rem 0 0.35rem;
+}
+
+.urban-concept {
+    display: grid;
+    gap: 0.7rem;
+    align-content: start;
+}
+
+.urban-concept .mini-panel {
+    margin-top: auto;
+}
+
+.history-final-cta,
+.local-reading-cta {
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto;
+    margin-top: 2.5rem;
+    border-color: rgba(243, 208, 138, 0.34);
+}
+
+.history-final-cta h2,
+.local-reading-cta h2 {
+    margin: 0.45rem 0;
+}
+
+.local-reading-cta {
+    display: grid;
+    gap: 1.25rem;
+    margin: 0 0 1.5rem;
+}
+
 @media (max-width: 1080px) {
     .cards.five,
     .performance-grid {
@@ -1334,6 +1588,25 @@ textarea {
 
     .taf-grid {
         grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 900px) {
+    .history-hero,
+    .history-method-grid,
+    .history-layout,
+    .history-final-cta,
+    .local-reading-cta {
+        grid-template-columns: 1fr;
+    }
+
+    .history-hero-actions {
+        justify-content: flex-start;
+    }
+
+    .history-index {
+        position: static;
+        max-height: none;
     }
 }
 
@@ -1350,6 +1623,38 @@ textarea {
     .official-mode-banner {
         flex-direction: column;
         align-items: stretch;
+    }
+
+    .history-timeline::before {
+        left: 0.3rem;
+    }
+
+    .history-timeline-item {
+        grid-template-columns: 1fr;
+        padding-left: 1.5rem;
+    }
+
+    .history-date {
+        padding: 0;
+        text-align: left;
+    }
+
+    .history-timeline-copy {
+        margin-left: 0;
+    }
+
+    .history-timeline-copy::before {
+        left: -1.53rem;
+    }
+
+    .history-chapter-head {
+        grid-template-columns: 1fr;
+    }
+
+    .history-hero-actions .btn,
+    .button-row .btn {
+        width: 100%;
+        text-align: center;
     }
 }
 
@@ -1377,6 +1682,27 @@ textarea {
     .btn,
     .main-nav {
         display: none !important;
+    }
+
+    .history-layout {
+        display: block;
+        margin-top: 8mm;
+    }
+
+    .history-chapter {
+        break-inside: auto;
+        margin-bottom: 8mm;
+    }
+
+    .history-chapter-head,
+    .history-exam-alert,
+    .history-timeline-item {
+        break-inside: avoid;
+    }
+
+    .history-timeline-copy::before,
+    .history-timeline::before {
+        display: none;
     }
 
     .page-content {

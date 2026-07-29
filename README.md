@@ -5,8 +5,9 @@ Sistema Flask preparado para o Concurso da Guarda Civil Municipal de Pouso Alegr
 ## O que esta versão oferece
 
 - checklist integral do Anexo II, com 76 tópicos e marcação por usuário;
-- aulas ampliadas e conteúdo vinculado ao edital;
-- banco com mais de 100 questões comentadas e corretamente filtráveis;
+- 51 aulas ampliadas e conteúdo vinculado ao edital;
+- banco com 142 questões comentadas e corretamente filtráveis;
+- guia completo da história de Pouso Alegre em 10 capítulos, com roteiro de leitura, linha do tempo, geografia urbana, glossário e fontes oficiais;
 - simulado oficial de 40 questões, 4 horas e nota ponderada de 0 a 100;
 - distribuição real: Português 25 pontos, Lógica 10, Informática 10, História/Geografia 10 e Específicos 45;
 - diagnóstico por matéria e histórico de tentativas;

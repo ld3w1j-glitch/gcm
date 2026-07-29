@@ -3,6 +3,8 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+from local_history import HISTORY_LESSONS, HISTORY_QUESTIONS
+
 
 EXAM_BLUEPRINT = {
     "portugues": {
@@ -1770,6 +1772,9 @@ EXTRA_QUESTIONS: list[dict[str, Any]] = [
         "Lei 7.716/1989",
     ),
 ]
+
+EXTRA_LESSONS["historia-geografia"].extend(HISTORY_LESSONS)
+EXTRA_QUESTIONS.extend(HISTORY_QUESTIONS)
 
 
 def enhance_subjects(subjects: list[dict[str, Any]]) -> list[dict[str, Any]]:

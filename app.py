@@ -61,6 +61,16 @@ from exam_content import (
     build_question_bank,
     enhance_subjects,
 )
+from local_history import (
+    HISTORY_CHAPTERS,
+    HISTORY_FLASHCARDS,
+    HISTORY_GLOSSARY,
+    HISTORY_OVERVIEW,
+    HISTORY_READING_PLAN,
+    HISTORY_SOURCES,
+    HISTORY_TIMELINE,
+    URBAN_CONTEXT,
+)
 
 
 SUBJECTS = enhance_subjects(SUBJECTS)
@@ -838,6 +848,7 @@ def get_quiz_questions_from_request() -> tuple[list[dict[str, Any]], str, str, s
 
 MATERIAL_CARDS = [
     {"tag": "Edital", "title": "Checklist completo", "text": "Todos os tópicos do Anexo II, com prioridade, peso e marcação individual de estudo.", "endpoint": "edital_checklist"},
+    {"tag": "Leitura local", "title": "História completa de Pouso Alegre", "text": "Contexto cronológico, linha do tempo, formação administrativa, geografia urbana e fontes oficiais.", "endpoint": "local_history_guide"},
     {"tag": "Reta final", "title": "Revisão para imprimir", "text": "Resumo de alto rendimento e plano dos últimos dias, em formato econômico para impressão.", "endpoint": "final_review"},
     {"tag": "Trilha", "title": "Missões de estudo", "text": "Ordem guiada para estudar legislação, português, lógica, informática e história local sem se perder.", "endpoint": "mission_path"},
     {"tag": "Lei seca", "title": "Biblioteca de leis", "text": "Leis comentadas em linguagem simples, com pontos para grifar e como costumam cair em prova.", "endpoint": "law_library"},
@@ -911,7 +922,7 @@ SIMULADO_BLOCKS = [
 LAW_LIBRARY = LAW_LIBRARY_V15
 FLASHCARDS = [
     {"deck_slug": slug, "deck": deck, "q": question, "a": answer}
-    for slug, deck, question, answer in FLASHCARDS_V15
+    for slug, deck, question, answer in FLASHCARDS_V15 + HISTORY_FLASHCARDS
 ]
 
 
@@ -1143,6 +1154,24 @@ def final_review():
 @login_required
 def official_sources():
     return render_template("official_sources.html", sources=OFFICIAL_SOURCES)
+
+
+@app.route("/historia-pouso-alegre")
+@login_required
+def local_history_guide():
+    return render_template(
+        "local_history.html",
+        overview=HISTORY_OVERVIEW,
+        reading_plan=HISTORY_READING_PLAN,
+        timeline=HISTORY_TIMELINE,
+        chapters=HISTORY_CHAPTERS,
+        urban_context=URBAN_CONTEXT,
+        glossary=HISTORY_GLOSSARY,
+        sources=HISTORY_SOURCES,
+        local_question_count=sum(
+            1 for question in QUESTION_BANK if question.get("subject_slug") == "historia-geografia"
+        ),
+    )
 
 
 @app.route("/subject/<slug>", methods=["GET", "POST"])

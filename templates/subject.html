@@ -24,6 +24,17 @@
     </div>
 </section>
 
+{% if subject.slug == "historia-geografia" %}
+<section class="card local-reading-cta">
+    <div>
+        <span class="eyebrow">Material especial</span>
+        <h2>Leia a história de Pouso Alegre com contexto</h2>
+        <p>Use o guia cronológico antes das aulas e questões: ele reúne formação do povoado, mudanças administrativas, geografia urbana, patrimônio, linha do tempo e fontes oficiais.</p>
+    </div>
+    <a class="btn btn-gold" href="{{ url_for('local_history_guide') }}">Abrir leitura completa</a>
+</section>
+{% endif %}
+
 <section class="subject-layout">
     <div class="stack large-gap">
         {% for lesson in subject.lessons %}
